@@ -2303,6 +2303,293 @@ def test_egm_pending_meals_chicken_breakdown_and_s48_rollover():
         assert "Ponche Cremoso Invernal de Manzana Especiada, Leche de Coco y Nuez Pecana (50°C) con 34Plus®" in html_text
 
 
+def test_egm_generate_new_week_button_full_rulebook_compliance():
+    """
+    Certificación Integral Protocolo EGM 100/100 del Botón `✨ Generar Nueva Semana`:
+    Simula en memoria (`dry_run=True`, sin escribir `semana_48_master.json` en disco)
+    el endpoint FastAPI `/api/menu/generate-next-week` para la Semana 48 y verifica
+    programáticamente PASS (0 violaciones) en las 7 categorías maestras de reglas.
+    """
+    import copy
+    import json
+    import re
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.services.menu_hard_gate_auditor import (
+        DOMINANT_AROMATIC_TOKENS,
+        FORBIDDEN_INGREDIENT_TOKENS,
+        HOT_COOKING_OLIVE_OIL_REGEX,
+        NIGHT_STIMULANT_TOKENS,
+        SEVEN_CULINARY_SCHOOLS,
+        STRICT_DAIRY_AND_BUTTER_TOKENS,
+        _strip_accents,
+        compute_dish_jaccard_similarity,
+        compute_dish_structural_dna,
+        compute_functional_prep_dna,
+        compute_functional_prep_jaccard_similarity,
+        extract_veg_and_fruit_families,
+        is_holiday_christmas_punch_exempt,
+    )
+
+    root = Path(__file__).resolve().parent.parent
+    s48_disk_path = root / "semana_48_master.json"
+    s49_disk_path = root / "semana_49_master.json"
+    s48_existed_before = s48_disk_path.exists()
+    s48_bytes_before = s48_disk_path.read_bytes() if s48_existed_before else None
+    assert not s49_disk_path.exists(), "semana_49_master.json no debe existir antes del clic para Semana 49."
+
+    s45 = json.loads((root / "semana_45_master.json").read_text(encoding="utf-8"))
+    s46 = json.loads((root / "semana_46_master.json").read_text(encoding="utf-8"))
+    s47 = json.loads((root / "semana_47_master.json").read_text(encoding="utf-8"))
+    live_ssot = json.loads((root / "pantry_live_state.json").read_text(encoding="utf-8"))
+
+    # Escenario EGM realista: Viernes tarde / Sábado con Cena del Sábado aún pendiente de Check-in
+    sim_state = copy.deepcopy(live_ssot)
+    s47_lbl = s47["week_label"]
+    sim_state.setdefault("checkedInMeals", {})[s47_lbl] = {
+        f"day_{d}_{m}": not (d == 6 and m == "Cena")
+        for d in range(7)
+        for m in ("Desayuno", "Comida", "Cena")
+    }
+    sim_state.setdefault("deductedMealIds", {})[s47_lbl] = {
+        f"day_{d}_{m}": {"diners": 6, "preAccounted": True}
+        for d in range(7)
+        for m in ("Desayuno", "Comida", "Cena")
+        if not (d == 6 and m == "Cena")
+    }
+
+    client = TestClient(app)
+    res = client.post(
+        "/api/menu/generate-next-week",
+        json={
+            "target_week": 48,
+            "active_week": s47_lbl,
+            "diners_count": 6,
+            "dry_run": True,
+            "live_state_override": sim_state,
+        },
+    )
+    assert res.status_code == 200, f"Endpoint falló: {res.text}"
+    payload = res.json()
+    assert payload["status"] == "certified_ok"
+    assert payload["dry_run"] is True
+    assert payload["persisted_file"] is None
+    if s48_existed_before:
+        assert s48_disk_path.read_bytes() == s48_bytes_before, "dry_run=True jamás debe sobrescribir semana_48_master.json."
+    else:
+        assert not s48_disk_path.exists(), "dry_run=True jamás debe escribir semana_48_master.json en disco."
+
+    # También validar dry_run=True hacia Semana 49 sin crear semana_49_master.json
+    res_s49 = client.post("/api/menu/generate-next-week", json={"target_week": 49, "dry_run": True})
+    assert res_s49.status_code == 200 and not s49_disk_path.exists()
+
+    # Verificar protección de inmunidad histórica para S44–S47
+    res_immutable = client.post("/api/menu/generate-next-week", json={"target_week": 47, "dry_run": True})
+    assert res_immutable.status_code == 400
+
+    wp = payload["week_plan"]
+    audit = payload["hard_gate_audit"]
+    assert audit["passed"] is True and audit["violations_count"] == 0, f"Violaciones detectadas: {audit['violations']}"
+
+    days = wp["days"]
+    assert len(days) == 7
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 1: [R1] Pureza Clínica, Exclusiones y Cuarentena (NOM-004)
+    # -------------------------------------------------------------------------
+    q_norm = {_strip_accents(k) for k in (sim_state.get("quarantineItems") or {}).keys()}
+    del_p_norm = {_strip_accents(k) for k in (sim_state.get("deletedPantryItems") or [])}
+    del_f_norm = {_strip_accents(k) for k in (sim_state.get("deletedFarmItems") or [])}
+    for d in days:
+        for m in d["meals"]:
+            for role in ("starter", "main", "side"):
+                dish = m[role]
+                txt = re.sub(
+                    r"\b(sin\s+azucar|hojas?\s+de\s+higo)\b",
+                    "",
+                    _strip_accents(dish["title"] + " " + " ".join(i["name"] for i in dish["ingredients"])),
+                )
+                for bad in FORBIDDEN_INGREDIENT_TOKENS:
+                    assert _strip_accents(bad) not in txt, f"[R1] Prohibido '{bad}' en {dish['title']}"
+                for ing in dish["ingredients"]:
+                    inm = _strip_accents(ing["name"])
+                    assert inm not in q_norm, f"[R1] Cuarentena violada: {ing['name']}"
+                    assert inm not in del_p_norm, f"[R1] Eliminado de alacena usado: {ing['name']}"
+    for fh_item in audit["bom_summary"]["farm_harvest_items"]:
+        assert _strip_accents(fh_item["name"]) not in del_f_norm
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 2: [R2] Separación de Lácteos y Regla Térmica Circadiana de Grasas
+    # -------------------------------------------------------------------------
+    for d in days:
+        for m_idx, m in enumerate(d["meals"]):
+            for role in ("starter", "main", "side"):
+                dish = m[role]
+                ings_norm = [_strip_accents(i["name"]) for i in dish["ingredients"]]
+                if role == "starter" or (role == "side" and m_idx == 1):
+                    for inm in ings_norm:
+                        if "leche de coco" in inm or "leche de almendra" in inm:
+                            continue
+                        assert not any(dt in inm for dt in STRICT_DAIRY_AND_BUTTER_TOKENS), (
+                            f"[R2] Lácteo/mantequilla '{inm}' en {role}: {dish['title']}"
+                        )
+                if any("aceite de oliva" in inm for inm in ings_norm):
+                    t_norm = _strip_accents(dish["title"])
+                    assert not any(hw in t_norm for hw in ("caldo", "consome", "sopa", "potaje", "veloute", "infusion", "tisana", "ponche")), (
+                        f"[R2] Aceite de oliva en caldo caliente: {dish['title']}"
+                    )
+                    for st_line in dish["steps"]:
+                        st_clean = re.sub(
+                            r"\b(fuera\s+del\s+fuego|retirar\s+del\s+fuego|apagar\s+el\s+fuego|en\s+frio|al\s+emplatar)\b",
+                            "",
+                            _strip_accents(st_line),
+                        )
+                        assert not ("aceite de oliva" in st_clean and HOT_COOKING_OLIVE_OIL_REGEX.search(st_clean)), (
+                            f"[R2] Aceite de oliva calentado en paso: {st_line}"
+                        )
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 3: [R4 / R4.6 / R4-SIDE / R4-AROMA] Diversidad Total
+    # -------------------------------------------------------------------------
+    b_fruits = set()
+    l_side_vegs = set()
+    for d in days:
+        day_aroma = {k: 0 for k in DOMINANT_AROMATIC_TOKENS}
+        for m_idx, m in enumerate(d["meals"]):
+            if m_idx == 0:
+                _, st_fr = extract_veg_and_fruit_families(m["starter"])
+                _, sd_fr = extract_veg_and_fruit_families(m["side"])
+                assert not (set(st_fr) & set(sd_fr)), "[R4] Fruta repetida en desayuno"
+                b_fruits.update(st_fr)
+            elif m_idx == 1:
+                sd_v, _ = extract_veg_and_fruit_families(m["side"])
+                assert sd_v, f"[R4-SIDE] Sin vegetal principal en {m['side']['title']}"
+                l_side_vegs.add(sd_v[0])
+            meal_aroma = {k: 0 for k in DOMINANT_AROMATIC_TOKENS}
+            for role in ("starter", "main", "side"):
+                c_ings = [_strip_accents(i["name"]) for i in m[role]["ingredients"]]
+                for ak, toks in DOMINANT_AROMATIC_TOKENS.items():
+                    if any(any(tk in cin for tk in toks) for cin in c_ings):
+                        meal_aroma[ak] += 1
+                        day_aroma[ak] += 1
+            for ak, cnt in meal_aroma.items():
+                assert cnt <= 1, f"[R4-AROMA] '{ak}' repetido {cnt}x en {d['day']} {m['meal_type']}"
+        assert day_aroma["oregano"] <= 1, f"[R4-AROMA] Orégano {day_aroma['oregano']}x en {d['day']}"
+        assert day_aroma["limones"] <= 2, f"[R4-AROMA] Limones {day_aroma['limones']}x en {d['day']}"
+    assert len(b_fruits) >= 2, f"[R4.6] Monotonía frutal: {b_fruits}"
+    assert len(l_side_vegs) == 7, f"[R4-SIDE] Se requieren 7 vegetales distintos de guarnición: {l_side_vegs}"
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 4: [R5 & R12] Cuotas Biológicas Exactas (Aguacate <=1, 126 Huevos, >=660g)
+    # -------------------------------------------------------------------------
+    total_eggs = 0.0
+    for d in days:
+        avo_day = 0
+        for m_idx, m in enumerate(d["meals"]):
+            for role in ("starter", "main", "side"):
+                for ing in m[role]["ingredients"]:
+                    inm = _strip_accents(ing["name"])
+                    if "aguacate" in inm:
+                        avo_day += 1
+                    if inm == "huevo":
+                        assert m_idx == 0 and role == "main", "[R12] Huevo fuera de Desayuno · Plato Fuerte"
+                        assert abs(float(ing["amount"]) - 18.0) < 1e-6
+                        total_eggs += float(ing["amount"])
+            if m_idx in (1, 2):
+                p_mass = sum(
+                    float(i["amount"])
+                    for i in m["main"]["ingredients"]
+                    if any(
+                        pk in _strip_accents(i["name"])
+                        for pk in ("flat steak", "carne molida", "salmon", "mojarra", "pavo", "pollo", "atun", "sardina", "queso cottage", "queso mozzarella", "queso manchego")
+                    )
+                )
+                assert p_mass >= 660.0, f"[R5/R12] Proteína < 660 g ({p_mass} g) en {m['main']['title']}"
+        assert avo_day <= 1, f"[R5] Aguacate {avo_day}x en {d['day']}"
+    assert abs(total_eggs - 126.0) < 1e-6
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 5: [R8] Arquitectura Biotecnológica (33Plus® / 34Plus®) y Marcas
+    # -------------------------------------------------------------------------
+    full_wp_dump = _strip_accents(json.dumps(wp, ensure_ascii=False))
+    assert "multisinergix" not in full_wp_dump and "aminosinergix" not in full_wp_dump
+    for d in days:
+        b_side = d["meals"][0]["side"]
+        d_side = d["meals"][2]["side"]
+        assert any(i["name"] == "33Plus®" and abs(float(i["amount"]) - 30.0) < 1e-6 for i in b_side["ingredients"])
+        assert any(i["name"] == "34Plus®" and abs(float(i["amount"]) - 30.0) < 1e-6 for i in d_side["ingredients"])
+        d_side_txt = _strip_accents(d_side["title"] + " " + " ".join(i["name"] for i in d_side["ingredients"]))
+        for stim in NIGHT_STIMULANT_TOKENS:
+            assert stim not in d_side_txt, f"[R8] Estimulante nocturno '{stim}' en {d_side['title']}"
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 6: [R9 & R10-DNA + R10-FUNC-DNA] Ventana Móvil de 4 Semanas (vs S45, S46, S47)
+    # -------------------------------------------------------------------------
+    assert wp["heptagon_v17"] is True
+    assert {d["culinary_school_id"] for d in days} == set(SEVEN_CULINARY_SCHOOLS.keys())
+    prior_three = [s45, s46, s47]
+    for d in days:
+        for m_idx, m in enumerate(d["meals"]):
+            c_main = m["main"]
+            c_dna = compute_dish_structural_dna(c_main)
+            for pw in prior_three:
+                for pd in pw["days"]:
+                    for pm in pd["meals"]:
+                        p_main = pm["main"]
+                        assert c_dna != compute_dish_structural_dna(p_main)
+                        assert compute_dish_jaccard_similarity(c_main, p_main) < 0.60
+            if m_idx in (0, 2):
+                c_fside = m["side"]
+                if not is_holiday_christmas_punch_exempt(c_fside, 48):
+                    cf_dna = compute_functional_prep_dna(c_fside)
+                    for pw in prior_three:
+                        for pd in pw["days"]:
+                            for pm_i in (0, 2):
+                                p_fside = pd["meals"][pm_i]["side"]
+                                assert cf_dna != compute_functional_prep_dna(p_fside)
+                                assert compute_functional_prep_jaccard_similarity(c_fside, p_fside) < 0.45
+
+    # -------------------------------------------------------------------------
+    # COMPUERTA 7: [R11-EGM] Balance 3D Exacto (Diferencia = 0.00), Turnos Pendientes y Modo Cocinero
+    # -------------------------------------------------------------------------
+    assert payload["projected_opening_stock"]["pending_meal_ids"] == ["day_6_Cena"]
+    for d in days:
+        for m in d["meals"]:
+            for rf in ("starter_recipe", "main_recipe", "side_recipe"):
+                assert isinstance(m.get(rf), dict) and m[rf].get("ingredient_groups") and m[rf].get("steps")
+
+    rec_totals = {}
+    for d in days:
+        for m in d["meals"]:
+            for role in ("starter", "main", "side"):
+                for ing in m[role]["ingredients"]:
+                    k = _strip_accents(ing["name"])
+                    rec_totals[k] = round(rec_totals.get(k, 0.0) + float(ing["amount"]), 2)
+    rec_totals["33plus®"] = round(rec_totals.get("33plus®", 0.0) + 210.0, 2)
+    rec_totals["34plus®"] = round(rec_totals.get("34plus®", 0.0) + 210.0, 2)
+
+    bom_sum = audit["bom_summary"]
+    supply_totals = {}
+    for bucket in ("farm_harvest_items", "kitchen_prepared_items", "pantry_covered_items", "market_purchases"):
+        for item in bom_sum.get(bucket, []):
+            k = _strip_accents(item["name"])
+            supply_totals[k] = round(supply_totals.get(k, 0.0) + float(item["required"]), 2)
+
+    for k, req_val in rec_totals.items():
+        diff = abs(req_val - supply_totals.get(k, 0.0))
+        assert diff == 0.0 or diff < 1e-6, f"[R11-EGM] Diferencia BOM != 0.00 en '{k}': recetas={req_val}, supply={supply_totals.get(k)}"
+
+    # Verificar conexión JS en atelier.html e index.html
+    for html_name in ("atelier.html", "index.html"):
+        html_txt = (root / html_name).read_text(encoding="utf-8")
+        assert "/api/menu/generate-next-week" in html_txt
+        assert "auditWeekPlanClientHardGate" in html_txt
+        assert "nutriketo_v69_egm_button_cert_rev27" in html_txt
+
+
+
 
 
 

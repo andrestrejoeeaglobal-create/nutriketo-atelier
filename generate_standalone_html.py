@@ -1850,6 +1850,13 @@ def generate_standalone():
         from app.services.tilo_menu_cortex import generate_week_with_tilo_cortex
         plan_47_dict = generate_week_with_tilo_cortex(47, history_weeks=[plan_46_dict])
 
+    try:
+        with open("semana_48_master.json", "r", encoding="utf-8") as f48:
+            plan_48_dict = json.load(f48)
+    except Exception:
+        from app.services.tilo_menu_cortex import generate_week_with_tilo_cortex
+        plan_48_dict = generate_week_with_tilo_cortex(48, history_weeks=[plan_45_dict, plan_46_dict, plan_47_dict])
+
     weekly_datasets = {
         "Semana 33 (09 al 15 de Agosto de 2026)": plan_33_dict,
         "Semana 34 (16 al 22 de Agosto de 2026)": plan_34_dict,
@@ -1865,7 +1872,8 @@ def generate_standalone():
         "Semana 44 (25 al 31 de Octubre de 2026)": plan_44_dict,
         "Semana 45 (01 al 07 de Noviembre de 2026)": plan_45_dict,
         "Semana 46 (08 al 14 de Noviembre de 2026)": plan_46_dict,
-        "Semana 47 (15 al 21 de Noviembre de 2026)": plan_47_dict
+        "Semana 47 (15 al 21 de Noviembre de 2026)": plan_47_dict,
+        "Semana 48 (22 al 28 de Noviembre de 2026)": plan_48_dict
     }
 
     def dish_to_typed_recipe(dish_obj):
@@ -2038,6 +2046,15 @@ def generate_standalone():
             if side_obj and isinstance(side_obj, dict):
                 meal["side_recipe"] = dish_to_typed_recipe(side_obj)
                 all_s47_ings.extend(side_obj.get("ingredients", []))
+
+    for day in plan_48_dict.get("days", []):
+        for meal in day.get("meals", []):
+            if isinstance(meal.get("starter"), dict):
+                meal["starter_recipe"] = dish_to_typed_recipe(meal["starter"])
+            if isinstance(meal.get("main"), dict):
+                meal["main_recipe"] = dish_to_typed_recipe(meal["main"])
+            if isinstance(meal.get("side"), dict):
+                meal["side_recipe"] = dish_to_typed_recipe(meal["side"])
 
     s40_canonical_bom = consolidate_market_bom(all_s40_ings)
     s40_canonical_bom_json = json.dumps(s40_canonical_bom, ensure_ascii=False)
@@ -2242,6 +2259,7 @@ const CANONICAL_WEEK_44_TITLE = "Semana 44 (25 al 31 de Octubre de 2026)";
 const CANONICAL_WEEK_45_TITLE = "Semana 45 (01 al 07 de Noviembre de 2026)";
 const CANONICAL_WEEK_46_TITLE = "Semana 46 (08 al 14 de Noviembre de 2026)";
 const CANONICAL_WEEK_47_TITLE = "Semana 47 (15 al 21 de Noviembre de 2026)";
+const CANONICAL_WEEK_48_TITLE = "Semana 48 (22 al 28 de Noviembre de 2026)";
 
 function isCanonicalHardGateWeek(wKey) {
   const target = wKey || (typeof activeWeek === 'string' ? activeWeek : '');
@@ -2876,18 +2894,62 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
   if (!weekPlan || !Array.isArray(weekPlan.days) || weekPlan.days.length !== 7) {
     return { passed: false, violations: ['[R1] La semana debe tener exactamente 7 días.'] };
   }
+  const wLabelNormEarly = _normTextHardGate(weekPlan.week_name || weekPlan.week_label || '');
+  const wNumEarly = parseInt((wLabelNormEarly.match(/semana\\s*(\\d+)/) || [])[1] || '0', 10);
+  const isEgmS48Plus = wNumEarly >= 48;
+
+  const activeQuarantineNorm = new Set();
+  if (typeof window !== 'undefined' && window.PANTRY_STOCK_INVENTORY && typeof window.PANTRY_STOCK_INVENTORY === 'object') {
+    Object.values(window.PANTRY_STOCK_INVENTORY).forEach(pObj => {
+      if (pObj && pObj.status === 'prohibited' && pObj.name) {
+        activeQuarantineNorm.add(_normTextHardGate(pObj.name));
+      }
+    });
+  }
+  const activeDeletedPantryNorm = new Set(
+    (typeof deletedPantryItems !== 'undefined' && Array.isArray(deletedPantryItems))
+      ? deletedPantryItems.map(d => _normTextHardGate(d))
+      : []
+  );
+
+  const AROMA_MAP_HG = {
+    limones: ['limon', 'limones'],
+    oregano: ['oregano'],
+    cilantro: ['cilantro'],
+    romero: ['romero'],
+    tomillo: ['tomillo'],
+    albahaca: ['albahaca'],
+    achiote: ['achiote'],
+    curcuma: ['curcuma'],
+    comino: ['comino']
+  };
+  const HOT_OLIVE_HG_RE = /\\b(sofreir|saltear|dorar|sellar|freir|hervir|ebullicion|rehogar|brasear|guisar|calentar|hornear|asar|cocinar)\\b/;
+  const DAIRY_BUTTER_HG_TOKS = ['queso', 'ricotta', 'cottage', 'mozzarella', 'manchego', 'parmesano', 'cabra', 'philadelphia', 'crema acida', 'doble crema', 'yogur', 'mantequilla', 'ghee'];
+  const NIGHT_STIM_HG_TOKS = ['cacao', 'chocolate', 'teobromina', 'te chai', 'te verde', 'te negro', 'te matcha', 'matcha', 'cafe', 'cafeina', 'guarana', 'teina'];
+
   const dinnerProts = [];
   const lunchProts = [];
   const protCounts = {};
   const seenLunchSides = {};
-  const weekdayRe = /\b(domingo|lunes|martes|miercoles|miércoles|jueves|viernes|sabado|sábado)\b/i;
+  const weeklyBreakfastStarterFruits = new Set();
+  const seenSchools = new Set();
+  const weekdayRe = /\\b(domingo|lunes|martes|miercoles|miércoles|jueves|viernes|sabado|sábado)\\b/i;
+
+  if (isEgmS48Plus && !weekPlan.heptagon_v17) {
+    violations.push('[R10-DNA] La semana debe activar el Heptágono Culinario V17.0 (heptagon_v17=true).');
+  }
 
   weekPlan.days.forEach((day, dIdx) => {
     const dName = day.day || `Día ${dIdx + 1}`;
+    if (isEgmS48Plus) {
+      if (day.culinary_school_id) seenSchools.add(day.culinary_school_id);
+      else violations.push(`[R10-DNA] ${dName}: Falta culinary_school_id del Heptágono V17.0.`);
+    }
     const meals = Array.isArray(day.meals) ? day.meals : [];
     let dayFat = 0, dayProt = 0, dayCarbs = 0;
     let dayAvoCount = 0;
     const dayVegMap = {};
+    const dayAromaCounts = { limones: 0, oregano: 0, cilantro: 0, romero: 0, tomillo: 0, albahaca: 0, achiote: 0, curcuma: 0, comino: 0 };
     let lProt = null, dProt = null;
 
     meals.forEach((meal, mIdx) => {
@@ -2900,23 +2962,90 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
       dayFat += f; dayProt += p; dayCarbs += c;
 
       const mealVegMap = {};
+      const mealAromaCounts = { limones: 0, oregano: 0, cilantro: 0, romero: 0, tomillo: 0, albahaca: 0, achiote: 0, curcuma: 0, comino: 0 };
       const mNorm = _normTextHardGate(mType);
+
+      if (isEgmS48Plus) {
+        ['starter_recipe', 'main_recipe', 'side_recipe'].forEach(rk => {
+          if (!meal[rk] || !Array.isArray(meal[rk].ingredient_groups) || !Array.isArray(meal[rk].steps)) {
+            violations.push(`[R11-EGM] ${loc}: Falta comanda unificada '${rk}' para Modo Cocinero.`);
+          }
+        });
+      }
+
       ['starter', 'main', 'side'].forEach(role => {
         const dish = meal[role] || {};
         const ings = Array.isArray(dish.ingredients) ? dish.ingredients : [];
         const dishTextNorm = _normTextHardGate(dish.title) + ' ' + ings.map(i => _normTextHardGate(i.name)).join(' ');
-        if (dishTextNorm.includes('chile') || dishTextNorm.includes('chipotle')) {
-          violations.push(`[R1/R3.4] ${loc} (${role}): Detectado picante irritante ('chile'/'chipotle').`);
-        }
+        const cleanForbiddenText = dishTextNorm.replace(/\\b(sin azucar|hojas? de higo)\\b/g, '');
+        ['chile', 'chipotle', 'serrano', 'jalapeno', 'tajin', 'picante', 'cerdo', 'manteca', 'tocino', 'chilaquil', 'cherry', 'pan integral', 'gluten', 'maltodextrina', 'super malla biologica tropical'].forEach(badTok => {
+          if (cleanForbiddenText.includes(badTok)) {
+            violations.push(`[R1/R3.4] ${loc} (${role}): Detectado insumo prohibido ('${badTok}').`);
+          }
+        });
         if (dishTextNorm.includes('cafe') || dishTextNorm.includes('espresso')) {
           violations.push(`[R1] ${loc} (${role}): Detectado café prohibido.`);
         }
         if (mNorm.includes('cena') && dishTextNorm.includes('jamaica')) {
           violations.push(`[R6] ${loc} (${role}): Detectado diurético ('jamaica') en Cena.`);
         }
+        if (wNumEarly >= 47) {
+          const fullDumpNorm = _normTextHardGate(JSON.stringify(dish));
+          if (fullDumpNorm.includes('multisinergix') || fullDumpNorm.includes('aminosinergix')) {
+            violations.push(`[R8] ${loc} (${role}): Exposición prohibida de denominación interna confidencial.`);
+          }
+        }
         ings.forEach(ing => {
-          if (_normTextHardGate(ing.name).includes('aguacate')) dayAvoCount++;
+          const inm = _normTextHardGate(ing.name);
+          if (inm.includes('aguacate')) dayAvoCount++;
+          if (activeQuarantineNorm.has(inm)) {
+            violations.push(`[R1/NOM-004] ${loc} (${role}): Insumo en Cuarentena Activa ('${ing.name}').`);
+          }
+          if (isEgmS48Plus && activeDeletedPantryNorm.has(inm)) {
+            violations.push(`[R1] ${loc} (${role}): Insumo eliminado en deletedPantryItems ('${ing.name}').`);
+          }
         });
+
+        if (isEgmS48Plus) {
+          if (role === 'starter' || (role === 'side' && mNorm.includes('comida'))) {
+            ings.forEach(ing => {
+              const inm = _normTextHardGate(ing.name);
+              if (inm.includes('leche de coco') || inm.includes('leche de almendra')) return;
+              if (DAIRY_BUTTER_HG_TOKS.some(dt => inm.includes(dt)) || inm === 'leche') {
+                violations.push(`[R2] ${loc} (${role}): Lácteo o mantequilla prohibida ('${ing.name}') en Entrada/Guarnición de Comida.`);
+              }
+            });
+          }
+          if (ings.some(i => _normTextHardGate(i.name).includes('aceite de oliva'))) {
+            const tNorm = _normTextHardGate(dish.title || '');
+            if (['caldo', 'consome', 'sopa', 'potaje', 'veloute', 'infusion', 'tisana', 'ponche'].some(hw => tNorm.includes(hw))) {
+              violations.push(`[R2] ${loc} (${role}): Aceite de oliva prohibido en caldos o infusiones calientes.`);
+            }
+            (dish.steps || []).forEach(stLine => {
+              const stClean = _normTextHardGate(stLine).replace(/\\b(fuera del fuego|retirar del fuego|apagar el fuego|en frio|al emplatar)\\b/g, '');
+              if (stClean.includes('aceite de oliva') && HOT_OLIVE_HG_RE.test(stClean)) {
+                violations.push(`[R2] ${loc} (${role}): Aceite de oliva prohibido en cocción caliente.`);
+              }
+            });
+          }
+          const courseIngNorms = ings.map(i => _normTextHardGate(i.name));
+          Object.entries(AROMA_MAP_HG).forEach(([ak, aToks]) => {
+            if (courseIngNorms.some(inm => aToks.some(tk => inm.includes(tk)))) {
+              mealAromaCounts[ak]++;
+              dayAromaCounts[ak]++;
+            }
+          });
+          if (!(mNorm.includes('desayuno') && role === 'main') && courseIngNorms.some(inm => inm === 'huevo')) {
+            violations.push(`[R12] ${loc} (${role}): Prohibido usar Huevo fuera del Plato Fuerte del Desayuno.`);
+          }
+          if (role === 'side' && mNorm.includes('cena')) {
+            NIGHT_STIM_HG_TOKS.forEach(stim => {
+              if (dishTextNorm.includes(stim)) {
+                violations.push(`[R8] ${loc} (${role}): Estimulante nocturno prohibido ('${stim}') en Cena · Tiempo 3.`);
+              }
+            });
+          }
+        }
         const vf = _extractDishVegsAndFruits(dish);
         if (vf.fruits.length > 0) {
           const hasDairy = ings.some(i => {
@@ -2951,6 +3080,7 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
       });
 
       if (mNorm.includes('desayuno')) {
+        _extractDishVegsAndFruits(meal.starter || {}).fruits.forEach(fr => weeklyBreakfastStarterFruits.add(fr));
         const stIngs = Array.isArray((meal.starter || {}).ingredients) ? meal.starter.ingredients.map(i => _normTextHardGate(i.name)) : [];
         if (!stIngs.some(k => k.includes('nuez pecana'))) {
           violations.push(`[R8] ${loc}: Entrada de desayuno sin 'Nuez pecana de la granja'.`);
@@ -3012,7 +3142,33 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
         protCounts[pInfo.key] = (protCounts[pInfo.key] || 0) + 1;
         if (!pInfo.circadianDinnerOk) violations.push(`[R6] ${loc}: Proteína no circadiana en cena (${pInfo.key}).`);
       }
+
+      if (isEgmS48Plus) {
+        if (mNorm.includes('comida') || mNorm.includes('cena')) {
+          let protMass = 0;
+          ((meal.main || {}).ingredients || []).forEach(ip => {
+            const pnm = _normTextHardGate(ip.name);
+            const pu = _normTextHardGate(ip.unit || 'g');
+            const pamt = parseFloat(ip.amount) || 0;
+            if (pnm.includes('pollo entero') && pu.includes('piez')) protMass += pamt * 1800.0;
+            else if (['flat steak', 'carne molida', 'salmon', 'mojarra', 'pavo', 'pollo', 'atun', 'sardina', 'queso cottage', 'queso mozzarella', 'queso manchego', 'queso ricotta'].some(pk => pnm.includes(pk))) {
+              protMass += pamt;
+            }
+          });
+          if (protMass < 660.0 - 1e-6) {
+            violations.push(`[R5/R12] ${loc}: Porción proteica insuficiente en Plato Principal (${protMass} g < 660 g).`);
+          }
+        }
+        Object.entries(mealAromaCounts).forEach(([ak, cnt]) => {
+          if (cnt > 1) violations.push(`[R4-AROMA] ${loc}: El ácido/aromático '${ak}' se repite ${cnt} veces en el mismo servicio.`);
+        });
+      }
     });
+
+    if (isEgmS48Plus) {
+      if (dayAromaCounts.oregano > 1) violations.push(`[R4-AROMA] ${dName}: Orégano aparece ${dayAromaCounts.oregano} veces en el día (máx 1).`);
+      if (dayAromaCounts.limones > 2) violations.push(`[R4-AROMA] ${dName}: Limones aparece ${dayAromaCounts.limones} veces en el día (máx 2).`);
+    }
 
     if (dayAvoCount > 1) violations.push(`[R5] ${dName}: Aguacate aparece ${dayAvoCount} veces en el día.`);
     Object.entries(dayVegMap).forEach(([v, locs]) => {
@@ -3034,6 +3190,14 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
 
   const wLabelNormTop = _normTextHardGate(weekPlan.week_name || weekPlan.week_label || '');
   const wNumTop = parseInt((wLabelNormTop.match(/semana\\s*(\\d+)/) || [])[1] || '0', 10);
+  if (isEgmS48Plus) {
+    if (seenSchools.size < 7) {
+      violations.push(`[R10-DNA] El Heptágono V17.0 exige 7 Escuelas Culinarias distintas (encontradas: ${seenSchools.size}).`);
+    }
+    if (weeklyBreakfastStarterFruits.size < 2) {
+      violations.push(`[R4.6] Monotonía de fruta matutina (${Array.from(weeklyBreakfastStarterFruits).join(', ')}): se exigen >= 2 frutas distintas.`);
+    }
+  }
   if (wNumTop < 46 && !wLabelNormTop.includes('semana 46') && (window._hgWeeklyGelatinasCount || 0) < 5) {
     violations.push(`[R8] La semana debe incluir mínimo 5 Gelatinas Artesanales de Grenetina con 33Plus® en el desayuno (encontradas: ${window._hgWeeklyGelatinasCount || 0}).`);
   }
@@ -3163,10 +3327,43 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
       if (!hwPlan && typeof window !== 'undefined') {
         if (histW === 45 && window.CANONICAL_WEEK_45_PLAN) hwPlan = window.CANONICAL_WEEK_45_PLAN;
         if (histW === 46 && window.CANONICAL_WEEK_46_PLAN) hwPlan = window.CANONICAL_WEEK_46_PLAN;
+        if (histW === 47 && window.CANONICAL_WEEK_47_PLAN) hwPlan = window.CANONICAL_WEEK_47_PLAN;
       }
       if (hwPlan && Array.isArray(hwPlan.days) && hwPlan.days.length === 7) {
         rollingPrevWeeks.push([`S${histW}`, hwPlan]);
       }
+    }
+
+    // [R10-DNA PLATOS FUERTES] Ventana Móvil de 4 Semanas contra los 63 platos fuertes de N-3, N-2, N-1 (para N >= 48)
+    if (isEgmS48Plus) {
+      weekPlan.days.forEach((cDay, cdIdx) => {
+        const cdLabel = cDay.day || `Día ${cdIdx + 1}`;
+        (cDay.meals || []).forEach((cMeal, cmIdx) => {
+          const cmLabel = ['Desayuno', 'Comida', 'Cena'][cmIdx] || `Servicio ${cmIdx + 1}`;
+          const cMain = cMeal.main || {};
+          const cTitleNorm = _normTextHardGate(cMain.title || '');
+          const cDna = _computeDishStructuralDnaHardGate(cMain);
+          rollingPrevWeeks.forEach(([hwTag, hwPlan]) => {
+            (hwPlan.days || []).forEach(hDay => {
+              (hDay.meals || []).forEach(hMeal => {
+                const hMain = hMeal.main || {};
+                const hTitleNorm = _normTextHardGate(hMain.title || '');
+                const hDna = _computeDishStructuralDnaHardGate(hMain);
+                if (cTitleNorm && cTitleNorm === hTitleNorm) {
+                  violations.push(`[R10-DNA 4 SEMANAS] ${cdLabel} (${cmLabel}): Plato fuerte repetido contra ${hwTag}.`);
+                } else if (cDna === hDna) {
+                  violations.push(`[R10-DNA 4 SEMANAS] ${cdLabel} (${cmLabel}): Colisión de ADN Estructural (${cDna}) contra ${hwTag}.`);
+                } else {
+                  const jMain = _computeDishJaccardSimilarityHardGate(cMain, hMain);
+                  if (jMain >= 0.60) {
+                    violations.push(`[R10-DNA 4 SEMANAS] ${cdLabel} (${cmLabel}): Similitud Jaccard=${jMain.toFixed(2)} (>= 0.60) contra ${hwTag}.`);
+                  }
+                }
+              });
+            });
+          });
+        });
+      });
     }
     const currFuncSeen = [];
     weekPlan.days.forEach((cDay, cdIdx) => {
@@ -3282,7 +3479,16 @@ function buildWeekPlanForNumber(targetWeekNum, prevWeekPlanOverride) {
     return JSON.parse(JSON.stringify(window.CANONICAL_WEEK_47_PLAN));
   }
   if (nextWeekNum >= 48 && !hasFeedbackPenalty && typeof window !== 'undefined' && window.CANONICAL_FUTURE_WEEKS && window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum)]) {
-    return JSON.parse(JSON.stringify(window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum)]));
+    const prebuiltWeek = JSON.parse(JSON.stringify(window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum)]));
+    const prevRef = prevWeekPlanOverride || (() => {
+      const pk = Object.keys(datasets).find(k => k.startsWith(`Semana ${nextWeekNum - 1} (`));
+      return pk ? datasets[pk] : null;
+    })();
+    const preAudit = auditWeekPlanClientHardGate(prebuiltWeek, prevRef);
+    if (!preAudit.passed) {
+      throw new Error('[HARD-GATE CLIENT AUDITOR ABORT] ' + preAudit.violations.slice(0, 3).join(' | '));
+    }
+    return prebuiltWeek;
   }
 
   // Rotación Disjunta de Ciclos para N >= 45: Semanas impares (45, 47...) usan el Heptágono Culinario V17.0 Ciclo A/C y Semanas pares (46, 48...) usan Ciclo B (S46)
@@ -3520,6 +3726,7 @@ function buildWeekPlanForNumber(targetWeekNum, prevWeekPlanOverride) {
   const auditRes = auditWeekPlanClientHardGate(candidateWeek, prevWeekPlan);
   if (!auditRes.passed) {
     console.error('[HARD-GATE CLIENT AUDITOR] Violaciones detectadas:', auditRes.violations);
+    throw new Error('[HARD-GATE CLIENT AUDITOR ABORT] ' + auditRes.violations.slice(0, 3).join(' | '));
   }
   return candidateWeek;
 }
@@ -3549,6 +3756,9 @@ function purgeWeeksAfter43() {
       }
       if (datasets[CANONICAL_WEEK_47_TITLE]) {
         window.customGeneratedWeeks[CANONICAL_WEEK_47_TITLE] = datasets[CANONICAL_WEEK_47_TITLE];
+      }
+      if (datasets[CANONICAL_WEEK_48_TITLE]) {
+        window.customGeneratedWeeks[CANONICAL_WEEK_48_TITLE] = datasets[CANONICAL_WEEK_48_TITLE];
       }
     }
   } catch (err) {
@@ -3582,7 +3792,12 @@ function syncCustomWeeksDropdowns(preferredWeekKey) {
         if (datasets[CANONICAL_WEEK_47_TITLE]) {
           window.customGeneratedWeeks[wKey] = datasets[CANONICAL_WEEK_47_TITLE];
         }
-      } else if (wNum !== null && wNum > 47 && !datasets[wKey] && window.customGeneratedWeeks[wKey]) {
+      } else if (wNum === 48) {
+        if (datasets[CANONICAL_WEEK_48_TITLE]) {
+          window.customGeneratedWeeks[wKey] = datasets[CANONICAL_WEEK_48_TITLE];
+          datasets[CANONICAL_WEEK_48_TITLE] = window.customGeneratedWeeks[wKey];
+        }
+      } else if (wNum !== null && wNum > 48 && !datasets[wKey] && window.customGeneratedWeeks[wKey]) {
         datasets[wKey] = window.customGeneratedWeeks[wKey];
       }
     });
@@ -3622,25 +3837,96 @@ function syncCustomWeeksDropdowns(preferredWeekKey) {
   });
 }
 
-function generateNextWeekMenu() {
+async function generateNextWeekMenu() {
+  const btnEl = document.getElementById('btn-next-week');
+  const btnTxtEl = document.getElementById('btn-next-week-text');
+  const prevBtnLabel = btnTxtEl ? btnTxtEl.innerText : 'Generar Nueva Semana';
   try {
     if (typeof datasets === 'undefined' || !datasets) return;
+    if (btnEl) btnEl.disabled = true;
+    if (btnTxtEl) btnTxtEl.innerText = 'Auditando y Compilando...';
+
     window.customGeneratedWeeks = window.customGeneratedWeeks || {};
     purgeWeeksAfter43();
 
-    const curWeekNum = getWeekNumberFromKey(typeof activeWeek === 'string' ? activeWeek : '') || 43;
+    const curWeekNum = getWeekNumberFromKey(typeof activeWeek === 'string' ? activeWeek : '') || 47;
     const allWeekNums = [
       ...Object.keys(datasets),
       ...Object.keys(window.customGeneratedWeeks)
     ].map(k => getWeekNumberFromKey(k)).filter(n => n !== null);
-    const maxWeekNum = allWeekNums.length > 0 ? Math.max(...allWeekNums) : 43;
+    const maxWeekNum = allWeekNums.length > 0 ? Math.max(...allWeekNums) : 47;
     const nextWeekNum = Math.max(curWeekNum + 1, maxWeekNum + 1);
 
     const prevWeekKey = Object.keys(datasets).find(k => getWeekNumberFromKey(k) === (nextWeekNum - 1));
     const prevWeekPlan = prevWeekKey ? datasets[prevWeekKey] : buildWeekPlanForNumber(nextWeekNum - 1);
-    const nextPlan = buildWeekPlanForNumber(nextWeekNum, prevWeekPlan);
+
+    const historyWeeksPayload = [];
+    for (let hwNum = Math.max(44, nextWeekNum - 3); hwNum < nextWeekNum; hwNum++) {
+      const hKey = Object.keys(datasets).find(k => getWeekNumberFromKey(k) === hwNum);
+      if (hKey && datasets[hKey]) historyWeeksPayload.push(datasets[hKey]);
+    }
+
+    let nextPlan = null;
+    const isLocalBackend = (typeof window !== 'undefined' && window.location && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'));
+    if (isLocalBackend && typeof fetch === 'function') {
+      try {
+        const liveOverridePayload = {
+          activeWeek,
+          activeDiners: (typeof activeDiners !== 'undefined' ? parseInt(activeDiners, 10) || 6 : 6),
+          selectedHarvest: Array.isArray(selectedHarvest) ? selectedHarvest : [],
+          customFarmItems: Array.isArray(customFarmItems) ? customFarmItems : [],
+          deletedFarmItems: Array.isArray(deletedFarmItems) ? deletedFarmItems : [],
+          deletedPantryItems: Array.isArray(deletedPantryItems) ? deletedPantryItems : [],
+          pantryStock: pantryStock || {},
+          pantryCardUnits: window.pantryCardUnits || {},
+          pantryStockInventory: window.PANTRY_STOCK_INVENTORY || {},
+          checkedInMeals: window.CHECKED_IN_MEALS || checkedInMeals || {},
+          deductedMealIds: window.DEDUCTED_MEAL_IDS || deductedMealIds || {},
+          mealDinersState: mealDinersState || {}
+        };
+        const apiRes = await fetch('/api/menu/generate-next-week', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            target_week: nextWeekNum,
+            active_week: activeWeek,
+            diners_count: liveOverridePayload.activeDiners,
+            dry_run: false,
+            live_state_override: liveOverridePayload,
+            history_weeks: historyWeeksPayload
+          })
+        });
+        if (!apiRes.ok) {
+          let errDetail = `HTTP ${apiRes.status}`;
+          try {
+            const errJson = await apiRes.json();
+            if (errJson && errJson.detail) errDetail = errJson.detail;
+          } catch (_) {}
+          throw new Error(errDetail);
+        }
+        const apiJson = await apiRes.json();
+        if (apiJson && apiJson.week_plan) {
+          nextPlan = apiJson.week_plan;
+        }
+      } catch (netErr) {
+        if (String(netErr && netErr.message || '').includes('HARD-GATE') || String(netErr && netErr.message || '').includes('violaci')) {
+          throw netErr;
+        }
+        console.warn('Fallback offline activado para generación semanal:', netErr);
+      }
+    }
+
+    if (!nextPlan) {
+      nextPlan = buildWeekPlanForNumber(nextWeekNum, prevWeekPlan);
+    }
     if (!nextPlan || !nextPlan.week_label) {
       throw new Error(`No se pudo compilar la Semana ${nextWeekNum}.`);
+    }
+
+    // Compuerta Dura Cliente (Bloqueante EGM 100/100)
+    const clientGate = auditWeekPlanClientHardGate(nextPlan, prevWeekPlan);
+    if (!clientGate.passed) {
+      throw new Error(`Compuerta Hard-Gate abortó la generación (${clientGate.violations.length} violación/es): ${clientGate.violations[0]}`);
     }
 
     const weekTitle = nextPlan.week_label;
@@ -3664,15 +3950,21 @@ function generateNextWeekMenu() {
       if (typeof renderDateBar === 'function') renderDateBar();
       if (typeof renderDay === 'function') renderDay(selectedIdx);
     }
+    if (typeof render3DShoppingList === 'function') {
+      render3DShoppingList();
+    }
 
     if (typeof showToast === 'function') {
-      showToast(`✨ ${weekTitle} generada y compilada con éxito.`);
+      showToast(`✨ ${weekTitle} generada y certificada por Compuerta EGM (0 violaciones).`);
     }
   } catch (err) {
     console.error("Error al generar nueva semana:", err);
     if (typeof showToast === 'function') {
       showToast("⚠️ Error al generar nueva semana: " + (err.message || err), "warning");
     }
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+    if (btnTxtEl) btnTxtEl.innerText = prevBtnLabel;
   }
 }
 
@@ -6476,16 +6768,17 @@ let pantryStock = {
           }
           localStorage.setItem('nutriketo_v66_s47_active_week_sync', 'true');
         }
-        // Sincronización V68 + V69 (rev26): Alta Consolidada + Protocolo EGM + Cata Doble Ponches Navideños Viernes 20 Nov
+        // Sincronización V68 + V69 (rev28): Alta Consolidada + Protocolo EGM + Semana 48 Certificada Activa
         let needsV68V69CleanBoot = !window.__V69_EGM_BOOTED_IN_MEMORY;
         try {
-          if (typeof localStorage !== 'undefined' && localStorage.getItem('nutriketo_v69_friday_double_punch_rev26') === 'true') {
+          if (typeof localStorage !== 'undefined' && localStorage.getItem('nutriketo_v69_s48_certified_boot_rev28') === 'true') {
             needsV68V69CleanBoot = false;
           }
         } catch (_) {}
 
         if (needsV68V69CleanBoot) {
           window.__V69_EGM_BOOTED_IN_MEMORY = true;
+          selectedHarvest = ["Nopales", "Cilantro", "Limones", "Nuez pecana", "Acelgas", "Romero", "Agua purificada", "Jamaica", "Granadas"];
           const v68ConsolidatedStocks = {
             "Flat steak": 1930, "Lomo de salmón": 1470, "Huevo": 210, "Pechuga de pavo": 1400,
             "Atún en agua": 1400, "Pollo entero": 1, "Fajitas de mojarra": 2000, "Sardinas": 1600,
@@ -6517,7 +6810,7 @@ let pantryStock = {
             "33Plus®": 100, "34Plus®": 100,
             "Chile serrano": 250, "Rajas de jalapeño": 314, "Tajín": 200, "Café colombiano": 100, "Salsa inglesa": 200, "Manteca de cerdo": 0
           };
-          pantryStock = Object.assign(pantryStock || {}, v68ConsolidatedStocks);
+          pantryStock = Object.assign({}, v68ConsolidatedStocks);
           delete pantryStock["Brocoli"];
           delete pantryStock["Agua mineral"];
           delete pantryStock["Queso doble crema"];
@@ -6566,10 +6859,13 @@ let pantryStock = {
               }
             });
           }
-          if (typeof CANONICAL_WEEK_47_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_47_TITLE]) {
+          if (typeof CANONICAL_WEEK_48_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_48_TITLE]) {
+            activeWeek = CANONICAL_WEEK_48_TITLE;
+            window.shoppingListDayFilter = 'all';
+          } else if (typeof CANONICAL_WEEK_47_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_47_TITLE]) {
             activeWeek = CANONICAL_WEEK_47_TITLE;
+            window.shoppingListDayFilter = 'pending_egm';
           }
-          window.shoppingListDayFilter = 'pending_egm';
           try {
             if (typeof localStorage !== 'undefined') {
               localStorage.setItem('nutriketo_v63_sams_09nov2026_post_s45_sync', 'true');
@@ -6582,6 +6878,8 @@ let pantryStock = {
               localStorage.setItem('nutriketo_v69_egm_pending_rollover_applied', 'true');
               localStorage.setItem('nutriketo_v69_egm_clean_boot_rev25', 'true');
               localStorage.setItem('nutriketo_v69_friday_double_punch_rev26', 'true');
+              localStorage.setItem('nutriketo_v69_egm_button_cert_rev27', 'true');
+              localStorage.setItem('nutriketo_v69_s48_certified_boot_rev28', 'true');
             }
           } catch (_) {}
         }
@@ -7040,7 +7338,10 @@ let pantryStock = {
         const lightweightCustomWeeks = {};
         if (window.customGeneratedWeeks && typeof window.customGeneratedWeeks === 'object') {
           Object.keys(window.customGeneratedWeeks).forEach(wk => {
-            if (wk !== CANONICAL_WEEK_43_TITLE && (!datasets || !datasets[wk])) {
+            const wkNum = typeof getWeekNumberFromKey === 'function' ? getWeekNumberFromKey(wk) : null;
+            if (wkNum !== null && wkNum >= 48) {
+              lightweightCustomWeeks[wk] = window.customGeneratedWeeks[wk];
+            } else if (wk !== CANONICAL_WEEK_43_TITLE && (!datasets || !datasets[wk])) {
               lightweightCustomWeeks[wk] = window.customGeneratedWeeks[wk];
             }
           });
@@ -7066,6 +7367,7 @@ let pantryStock = {
           v68_consolidated_19nov2026_sync: true,
           v69_ponche_navideno_33plus_sync: true,
           v69_ponche_navideno_double_tasting_sync: true,
+          v69_egm_button_cert_rev27: true,
           checkedRows,
           customShopItems,
           selectedIdx,
@@ -7081,10 +7383,16 @@ let pantryStock = {
           localStorage.setItem('nutriketo_deducted_meal_ids_v69', JSON.stringify(state.deductedMealIds));
           localStorage.setItem('nutriketo_checked_in_meals_v69', JSON.stringify(state.checkedInMeals));
         } catch (_) {}
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+        } catch (quotaErr) {
+          const compactState = Object.assign({}, state, { customGeneratedWeeks: {} });
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(compactState));
+        }
         localStorage.setItem('nutriketo_app_version', CURRENT_APP_VERSION);
         const ssotPayload = {
           updatedAt: new Date().toISOString(),
+          v69_egm_button_cert_rev27: true,
           activeWeek,
           activeDiners,
           selectedHarvest,
@@ -7094,6 +7402,8 @@ let pantryStock = {
           pantryStock,
           pantryCardUnits: window.pantryCardUnits || {},
           pantryStockInventory: window.PANTRY_STOCK_INVENTORY || {},
+          checkedInMeals: window.CHECKED_IN_MEALS || checkedInMeals || {},
+          deductedMealIds: window.DEDUCTED_MEAL_IDS || deductedMealIds || {},
           mealDinersState: mealDinersState || {},
           dispatchedMeals: window.DISPATCHED_MEALS || dispatchedMeals || {}
         };

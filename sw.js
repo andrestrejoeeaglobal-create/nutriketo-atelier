@@ -1,5 +1,5 @@
 // NutriKeto Atelier Service Worker - Lightweight Pass-Through & Legacy Cache Cleanup
-const CACHE_NAME = 'nutriketo-v36-6-rev26-friday-double-punch-tasting';
+const CACHE_NAME = 'nutriketo-v36-6-rev28-s48-certified-boot';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

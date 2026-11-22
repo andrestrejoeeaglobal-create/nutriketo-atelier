@@ -67,6 +67,8 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 from fastapi.responses import FileResponse, HTMLResponse
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/atelier.html", response_class=HTMLResponse)
+@app.get("/index.html", response_class=HTMLResponse)
 def read_root():
     index_path = os.path.join(os.path.dirname(__file__), "static", "index.html")
     with open(index_path, "r", encoding="utf-8") as f:
@@ -75,6 +77,23 @@ def read_root():
         content=content,
         headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
     )
+
+@app.get("/sw.js")
+def read_service_worker():
+    sw_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "sw.js")
+    if os.path.exists(sw_path):
+        return FileResponse(
+            sw_path,
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
+    from fastapi.responses import Response
+    return Response(content="// pass-through sw\n", media_type="application/javascript")
+
+@app.get("/favicon.ico")
+def read_favicon():
+    from fastapi.responses import Response
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @app.get("/mobile", response_class=HTMLResponse)
 def read_mobile():
@@ -244,6 +263,147 @@ async def get_live_pantry_ssot():
     from app.services.menu_hard_gate_auditor import load_live_pantry_ssot
     res = load_live_pantry_ssot()
     return res.get("raw_state", {})
+
+
+@app.post("/api/menu/generate-next-week", status_code=status.HTTP_200_OK)
+async def generate_next_week_egm_endpoint(payload: Optional[dict] = None):
+    """
+    Endpoint Canónico del Botón `✨ Generar Nueva Semana` (Protocolo EGM 100/100):
+      1. Calcula el Saldo Proyectado de Cierre (`compute_projected_week_closing_stock`) de la semana activa
+         descontando turnos pendientes aún sin Check-in y aplicando el despiece anatómico sin doble conteo.
+      2. Carga dinámicamente la ventana móvil de las 3 semanas previas (`N-3, N-2, N-1`).
+      3. Invoca `generate_week_with_tilo_cortex` + Compuerta Dura `assert_zero_violations` (7 Categorías Maestras).
+      4. Si `dry_run=False` (clic real del usuario en UI), persiste `semana_{N}_master.json` (inmunidad estricta N <= 47).
+         Si `dry_run=True` (auditoría / pytest), ejecuta 100% en memoria sin escribir archivos en disco.
+    """
+    import json
+    import re
+    from app.services.menu_hard_gate_auditor import load_live_pantry_ssot
+    from app.services.pantry_ssot_sync import (
+        build_ssot_document_from_ui_state,
+        compute_projected_week_closing_stock,
+    )
+    from app.services.tilo_menu_cortex import generate_week_with_tilo_cortex
+
+    body = payload if isinstance(payload, dict) else {}
+    dry_run = bool(body.get("dry_run", False))
+    diners_count = int(body.get("diners_count", 6) or 6)
+    root_dir = os.path.dirname(os.path.dirname(__file__))
+
+    try:
+        live_override = body.get("live_state_override")
+        if isinstance(live_override, dict) and live_override:
+            raw_state = (
+                live_override
+                if "auditorPantryStock" in live_override
+                else build_ssot_document_from_ui_state(live_override)
+            )
+        else:
+            ssot_loaded = load_live_pantry_ssot()
+            raw_state = ssot_loaded.get("raw_state") or build_ssot_document_from_ui_state({})
+
+        active_week_str = str(
+            body.get("active_week")
+            or raw_state.get("activeWeek")
+            or "Semana 47 (15 al 21 de Noviembre de 2026)"
+        )
+        m_act = re.search(r"semana\s+(\d+)", active_week_str, re.IGNORECASE)
+        active_wnum = int(m_act.group(1)) if m_act else 47
+
+        req_target = body.get("target_week")
+        if req_target is not None:
+            target_week = int(req_target)
+        else:
+            existing_nums = [47]
+            for fn in os.listdir(root_dir):
+                m_f = re.match(r"^semana_(\d+)_master\.json$", fn)
+                if m_f:
+                    existing_nums.append(int(m_f.group(1)))
+            target_week = max(active_wnum + 1, max(existing_nums) + 1)
+
+        if target_week <= 47:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Inmunidad histórica activa: prohibido regenerar o sobrescribir Semana {target_week} (S44–S47 son inmutables).",
+            )
+
+        # Cargar dinámicamente las 3 semanas inmediatas anteriores (N-3, N-2, N-1)
+        in_mem_hist = body.get("history_weeks") if isinstance(body.get("history_weeks"), list) else []
+        by_num = {}
+        for hw in in_mem_hist:
+            if isinstance(hw, dict):
+                m_hw = re.search(
+                    r"semana\s+(\d+)",
+                    str(hw.get("week_name") or hw.get("week_label") or ""),
+                    re.IGNORECASE,
+                )
+                if m_hw:
+                    by_num[int(m_hw.group(1))] = hw
+
+        history_weeks = []
+        for prev_num in (target_week - 3, target_week - 2, target_week - 1):
+            if prev_num in by_num:
+                history_weeks.append(by_num[prev_num])
+            else:
+                p_path = os.path.join(root_dir, f"semana_{prev_num}_master.json")
+                if os.path.exists(p_path):
+                    with open(p_path, "r", encoding="utf-8") as f_prev:
+                        history_weeks.append(json.load(f_prev))
+
+        prev_week_plan = history_weeks[-1] if history_weeks else None
+        projected_rollover = compute_projected_week_closing_stock(
+            live_state=raw_state,
+            week_plan=prev_week_plan,
+        )
+        opening_auditor_pantry = projected_rollover["auditorPantryStock"]
+        harvest_list = list(
+            raw_state.get(
+                "selectedHarvest",
+                ["Nopales", "Cilantro", "Limones", "Nuez pecana", "Acelgas", "Romero", "Agua purificada", "Jamaica", "Granadas"],
+            )
+        )
+        quarantine_keys = list((raw_state.get("quarantineItems") or {}).keys())
+        deleted_pantry = list(raw_state.get("deletedPantryItems") or [])
+        deleted_farm = list(raw_state.get("deletedFarmItems") or [])
+
+        week_plan = generate_week_with_tilo_cortex(
+            target_week=target_week,
+            farm_harvest=harvest_list,
+            pantry_stock=opening_auditor_pantry,
+            quarantine_items=quarantine_keys,
+            history_weeks=history_weeks,
+            diners_count=diners_count,
+            deleted_pantry_items=deleted_pantry,
+            deleted_farm_items=deleted_farm,
+        )
+
+        persisted_path = None
+        if not dry_run:
+            out_path = os.path.join(root_dir, f"semana_{target_week}_master.json")
+            with open(out_path, "w", encoding="utf-8") as f_out:
+                json.dump(week_plan, f_out, ensure_ascii=False, indent=2)
+            persisted_path = f"semana_{target_week}_master.json"
+
+        return {
+            "status": "certified_ok",
+            "dry_run": dry_run,
+            "persisted_file": persisted_path,
+            "target_week": target_week,
+            "week_label": week_plan["week_label"],
+            "projected_opening_stock": {
+                "pantryStock": projected_rollover["pantryStock"],
+                "pending_meal_ids": projected_rollover["pending_meal_ids"],
+                "chicken_anatomical_breakdown": projected_rollover["chicken_anatomical_breakdown"],
+            },
+            "hard_gate_audit": week_plan["hard_gate_audit"],
+            "week_plan": week_plan,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error en generate_next_week_egm_endpoint: {e}")
+        raise HTTPException(status_code=422, detail=str(e))
+
 
 
 

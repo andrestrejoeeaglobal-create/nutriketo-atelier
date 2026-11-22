@@ -786,12 +786,16 @@ def build_ssot_document_from_ui_state(
         ),
         "leveldb_seq": int(meta.get("leveldb_seq", 286761)),
         "updated_at": datetime.now().isoformat(),
+        "v69_egm_button_cert_rev27": bool(ui_state.get("v69_egm_button_cert_rev27", True)),
         "activeWeek": ui_state.get("activeWeek", "Semana 47 (15 al 21 de Noviembre de 2026)"),
         "activeDiners": ui_state.get("activeDiners", 6),
-        "selectedHarvest": list(dict.fromkeys(ui_state.get(
-            "selectedHarvest",
-            ["Nopales", "Cilantro", "Limones", "Nuez pecana", "Acelgas", "Romero", "Agua purificada", "Jamaica", "Granadas"],
-        ) + ["Granadas"])),
+        "selectedHarvest": list(
+            dict.fromkeys(
+                ui_state["selectedHarvest"]
+                if "selectedHarvest" in ui_state and isinstance(ui_state["selectedHarvest"], list)
+                else ["Nopales", "Cilantro", "Limones", "Nuez pecana", "Acelgas", "Romero", "Agua purificada", "Jamaica", "Granadas"]
+            )
+        ),
         "customFarmItems": ui_state.get("customFarmItems", []),
         "deletedFarmItems": ui_state.get(
             "deletedFarmItems",
@@ -817,13 +821,25 @@ def build_ssot_document_from_ui_state(
         "pantryStockInventory": ui_inv,
         "auditorPantryStock": canonical_pantry_for_auditor,
         "quarantineItems": {
-            k: {
-                "packaging": v[0],
-                "reason": v[1],
-                "stock": ui_pantry_stock.get(k, 0),
-                "unit": ui_pantry_units.get(k, "g"),
-            }
-            for k, v in PROHIBITED_ITEMS.items()
+            **{
+                k: {
+                    "packaging": v[0],
+                    "reason": v[1],
+                    "stock": ui_pantry_stock.get(k, 0),
+                    "unit": ui_pantry_units.get(k, "g"),
+                }
+                for k, v in PROHIBITED_ITEMS.items()
+            },
+            **{
+                str(inv_obj.get("name")): {
+                    "packaging": str(inv_obj.get("packaging") or f"{inv_obj.get('stock', 0)} {inv_obj.get('unit', 'g')}"),
+                    "reason": str(inv_obj.get("reason") or "NOM-004"),
+                    "stock": inv_obj.get("stock", 0),
+                    "unit": str(inv_obj.get("unit") or "g"),
+                }
+                for inv_obj in (ui_inv.values() if isinstance(ui_inv, dict) else [])
+                if isinstance(inv_obj, dict) and inv_obj.get("status") == "prohibited" and inv_obj.get("name")
+            },
         },
         "dispatchedMeals": ui_state.get("dispatchedMeals", {}),
         "checkedInMeals": ui_state.get(
@@ -921,8 +937,16 @@ def compute_projected_week_closing_stock(
             live_state = build_ssot_document_from_ui_state({})
 
     if week_plan is None:
+        import re as _re_wp
+        act_w_str = str(live_state.get("activeWeek") or "Semana 47 (15 al 21 de Noviembre de 2026)")
+        m_act = _re_wp.search(r"semana\s+(\d+)", act_w_str, _re_wp.IGNORECASE)
+        act_wnum = int(m_act.group(1)) if m_act else 47
+        cand_path = os.path.join(PROJECT_ROOT, f"semana_{act_wnum}_master.json")
         s47_path = os.path.join(PROJECT_ROOT, "semana_47_master.json")
-        if os.path.exists(s47_path):
+        if os.path.exists(cand_path):
+            with open(cand_path, "r", encoding="utf-8") as f:
+                week_plan = json.load(f)
+        elif os.path.exists(s47_path):
             with open(s47_path, "r", encoding="utf-8") as f:
                 week_plan = json.load(f)
         else:
@@ -931,16 +955,20 @@ def compute_projected_week_closing_stock(
     w_label = str(week_plan.get("week_label") or week_plan.get("week_name") or "Semana 47 (15 al 21 de Noviembre de 2026)")
 
     if pending_meal_ids is None:
+        deducted_map = (live_state.get("deductedMealIds") or {}).get(w_label)
         checked_map = (live_state.get("checkedInMeals") or {}).get(w_label)
-        if isinstance(checked_map, dict) and len(checked_map) > 0:
+        active_done_map = deducted_map if (isinstance(deducted_map, dict) and len(deducted_map) > 0) else checked_map
+        if isinstance(active_done_map, dict) and len(active_done_map) > 0:
             all_ids = [
                 f"day_{d_i}_{m_t}"
                 for d_i in range(7)
                 for m_t in ("Desayuno", "Comida", "Cena")
             ]
-            pending_set = {m_id for m_id in all_ids if not checked_map.get(m_id)}
-        else:
+            pending_set = {m_id for m_id in all_ids if not active_done_map.get(m_id)}
+        elif "semana 47" in _norm(w_label):
             pending_set = set(S47_PENDING_8_MEAL_IDS)
+        else:
+            pending_set = set()
     else:
         pending_set = {
             tok for tok in (_normalize_meal_id_token(x) for x in pending_meal_ids) if tok
@@ -1121,6 +1149,10 @@ def compute_projected_week_closing_stock(
     }
 
 
+_LAST_CHROME_SYNC_MONO: float = 0.0
+_LAST_CHROME_SYNC_RESULT: Optional[Dict[str, Any]] = None
+
+
 def sync_pantry_ssot_from_chrome(force: bool = False) -> Optional[Dict[str, Any]]:
     """
     Sincroniza `pantry_live_state.json` desde el perfil de Chrome local si:
@@ -1129,6 +1161,12 @@ def sync_pantry_ssot_from_chrome(force: bool = False) -> Optional[Dict[str, Any]
       - El número de secuencia (`leveldb_seq`) en Chrome es mayor que el registrado en disco
         y ya incluye la migración activa (`v68_consolidated_19nov2026_sync`).
     """
+    import time as _time_mod
+    global _LAST_CHROME_SYNC_MONO, _LAST_CHROME_SYNC_RESULT
+    now_mono = _time_mod.monotonic()
+    if not force and _LAST_CHROME_SYNC_RESULT is not None and (now_mono - _LAST_CHROME_SYNC_MONO) < 20.0:
+        return _LAST_CHROME_SYNC_RESULT
+
     existing: Optional[Dict[str, Any]] = None
     if os.path.exists(PANTRY_LIVE_STATE_PATH):
         try:
@@ -1147,9 +1185,13 @@ def sync_pantry_ssot_from_chrome(force: bool = False) -> Optional[Dict[str, Any]
     chrome_is_v68 = bool((extracted.get("state") or {}).get("v68_consolidated_19nov2026_sync"))
     existing_is_v69 = bool((existing or {}).get("v69_ponche_navideno_double_tasting_sync") or (existing or {}).get("v69_ponche_navideno_33plus_sync"))
     chrome_is_v69 = bool((extracted.get("state") or {}).get("v69_ponche_navideno_double_tasting_sync"))
+    existing_is_rev27 = bool((existing or {}).get("v69_egm_button_cert_rev27"))
+    chrome_is_rev27 = bool((extracted.get("state") or {}).get("v69_egm_button_cert_rev27"))
 
-    # No permitir que un estado de Chrome previo a V68/V69 sobrescriba la Fuente Única de Verdad vigente
-    if ((existing_is_v68 and not chrome_is_v68) or (existing_is_v69 and not chrome_is_v69)) and not force:
+    # No permitir que un estado de Chrome previo a V68/V69/rev27 sobrescriba la Fuente Única de Verdad vigente
+    if ((existing_is_v68 and not chrome_is_v68) or (existing_is_v69 and not chrome_is_v69) or (existing_is_rev27 and not chrome_is_rev27)) and not force:
+        _LAST_CHROME_SYNC_MONO = now_mono
+        _LAST_CHROME_SYNC_RESULT = existing
         return existing
 
     if existing is None or force or new_seq > existing_seq:
@@ -1162,6 +1204,10 @@ def sync_pantry_ssot_from_chrome(force: bool = False) -> Optional[Dict[str, Any]
         )
         with open(PANTRY_LIVE_STATE_PATH, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=2)
+        _LAST_CHROME_SYNC_MONO = now_mono
+        _LAST_CHROME_SYNC_RESULT = doc
         return doc
 
+    _LAST_CHROME_SYNC_MONO = now_mono
+    _LAST_CHROME_SYNC_RESULT = existing
     return existing

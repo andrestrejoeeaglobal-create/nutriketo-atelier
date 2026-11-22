@@ -165,6 +165,8 @@ KNOWN_MARKET_PURCHASE_ITEMS = {
     "fresas",
     "frambuesas",
     "zarzamora",
+    "granadas",
+    "granada",
     "aguacate",
     "cebolla",
     "jitomate",
@@ -192,6 +194,7 @@ KNOWN_MARKET_PURCHASE_ITEMS = {
     "semillas y nueces mixtas",
     "nueces mixtas",
     "piernas de pollo",
+    "muslos de pollo",
     "almendras fileteadas",
     "pistaches",
     "cacao nibs",
@@ -650,6 +653,9 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
         except Exception:
             existing = {}
 
+    if existing.get("v69_egm_button_cert_rev27") and not payload.get("v69_egm_button_cert_rev27") and "auditor_pantry" not in payload:
+        return load_live_pantry_ssot()
+
     merged = dict(existing)
     for key in (
         "activeWeek",
@@ -662,14 +668,18 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
         "pantryCardUnits",
         "pantryStockInventory",
         "dispatchedMeals",
+        "checkedInMeals",
+        "deductedMealIds",
         "mealDinersState",
     ):
         if key in payload and payload[key] is not None:
             merged[key] = payload[key]
 
-    merged["ssot_version"] = "v69_ponche_navideno_33plus_synced"
+    merged["ssot_version"] = "v69_egm_s48_certified"
     merged["v68_consolidated_19nov2026_sync"] = True
     merged["v69_ponche_navideno_33plus_sync"] = True
+    merged["v69_ponche_navideno_double_tasting_sync"] = True
+    merged["v69_egm_button_cert_rev27"] = True
     merged["updated_at"] = datetime.now().isoformat()
 
     # Reconstruir auditorPantryStock limpio desde pantryStock
@@ -719,14 +729,43 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 FORBIDDEN_INGREDIENT_TOKENS = [
-    "cerdo", "puerco", "tocino de cerdo", "jamon de cerdo", "manteca de cerdo", "chicharron",
-    "azucar", "miel", "jarabe", "sacarosa", "maltitol", "eritritol", "estevia", "stevia",
-    "higo", "durazno", "platano", "mango",
-    "frijol", "arroz", "maiz", "trigo", "harina de trigo", "avena", "quinoa", "papa", "lenteja", "garbanzo",
-    "chile", "chipotle", "chile serrano", "jalapeno", "habanero", "paprika picante",
+    "cerdo", "puerco", "tocino", "tocino de cerdo", "jamon de cerdo", "manteca", "manteca de cerdo", "chorizo", "chicharron",
+    "azucar", "miel", "jarabe", "sacarosa", "maltitol", "eritritol", "estevia", "stevia", "maltodextrina",
+    "higo", "durazno", "platano", "mango", "super malla biologica tropical",
+    "frijol", "arroz", "maiz", "trigo", "harina de trigo", "pan integral", "gluten", "avena", "quinoa", "papa", "lenteja", "garbanzo", "granola",
+    "chilaquiles", "chilaquil", "jitomate cherry", "tomate cherry", "cherry",
+    "chile", "chipotle", "chile serrano", "jalapeno", "habanero", "cayena", "tajin", "picante", "paprika picante",
     "cafe", "cafe colombiano", "espresso", " descafeinado",
     "concentrado de caldo", "caldo de pollo en polvo",
+    "salsa inglesa", "jugo maggi", "vinagre balsamico", "salsa bbq", "salsa catsup", "miguelito", "chamoy", "tang",
 ]
+
+DOMINANT_AROMATIC_TOKENS: Dict[str, Tuple[str, ...]] = {
+    "limones": ("limon", "limones"),
+    "oregano": ("oregano",),
+    "cilantro": ("cilantro",),
+    "romero": ("romero",),
+    "tomillo": ("tomillo",),
+    "albahaca": ("albahaca",),
+    "achiote": ("achiote",),
+    "curcuma": ("curcuma",),
+    "comino": ("comino",),
+}
+
+STRICT_DAIRY_AND_BUTTER_TOKENS: Tuple[str, ...] = (
+    "queso", "ricotta", "cottage", "mozzarella", "manchego", "parmesano",
+    "cabra", "philadelphia", "crema acida", "doble crema", "yogur",
+    "mantequilla", "ghee",
+)
+
+HOT_COOKING_OLIVE_OIL_REGEX = re.compile(
+    r"\b(sofreir|saltear|dorar|sellar|freir|hervir|ebullicion|rehogar|brasear|guisar|calentar|hornear|asar|cocinar)\b"
+)
+
+NIGHT_STIMULANT_TOKENS: Tuple[str, ...] = (
+    "cacao", "chocolate", "teobromina", "te chai", "te verde", "te negro",
+    "te matcha", "matcha", "cafe", "cafeina", "guarana", "teina",
+)
 
 WEEKDAY_NAMES_REGEX = re.compile(
     r"\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b",
@@ -1997,14 +2036,13 @@ def audit_week_plan(
     feedback_ledger: Optional[List[Dict[str, Any]]] = None,
     meal_diners_state: Optional[Dict[str, Any]] = None,
     history_weeks: Optional[List[Dict[str, Any]]] = None,
+    quarantine_items: Optional[List[str]] = None,
+    deleted_pantry_items: Optional[List[str]] = None,
+    deleted_farm_items: Optional[List[str]] = None,
+    require_cook_mode_recipes: bool = False,
 ) -> Dict[str, Any]:
     """
-    Ejecuta la auditoría forense completa [R1]–[R11] sobre `week_data`.
-    Si se proporciona `prev_week_data` (Semana W-1 en modo Read-Only), valida también:
-      - [R9] Continuidad de frontera Sábado(W-1) -> Domingo(W).
-      - [R10] Anti-clonación inter-semanal (cero repetición de plato o combo el mismo día de la semana)
-              y unicidad de las 7 guarniciones de comida dentro de la Semana W.
-      - [R11] Filtro de MEAL_FEEDBACK_LEDGER (`compute_repeat_weight_modifier`).
+    Ejecuta la auditoría forense completa [R1]–[R12] + Protocolo EGM 100/100 sobre `week_data`.
     Devuelve un diccionario con `passed` (bool), `violations` (List[str]), y `bom_summary`.
     """
     violations: List[str] = []
@@ -2013,7 +2051,27 @@ def audit_week_plan(
     m_wnum_early = re.search(r"semana\s+(\d+)", w_lbl_early)
     curr_wnum_early = int(m_wnum_early.group(1)) if m_wnum_early else (45 if bool(week_data.get("heptagon_v17")) else 44)
     is_s45_or_later = bool(week_data.get("heptagon_v17")) or curr_wnum_early >= 45
+    is_egm_s48_plus = curr_wnum_early >= 48
     live_ssot_loaded = load_live_pantry_ssot() if is_s45_or_later else None
+    raw_live_state = (live_ssot_loaded.get("raw_state") if isinstance(live_ssot_loaded, dict) else None) or {}
+
+    active_quarantine_norm: Set[str] = set()
+    if quarantine_items is not None:
+        active_quarantine_norm = {_strip_accents(q) for q in quarantine_items if str(q).strip()}
+    elif isinstance(raw_live_state.get("quarantineItems"), dict):
+        active_quarantine_norm = {_strip_accents(q) for q in raw_live_state["quarantineItems"].keys() if str(q).strip()}
+
+    active_deleted_pantry_norm: Set[str] = set()
+    if deleted_pantry_items is not None:
+        active_deleted_pantry_norm = {_strip_accents(d) for d in deleted_pantry_items if str(d).strip()}
+    elif is_egm_s48_plus and isinstance(raw_live_state.get("deletedPantryItems"), list):
+        active_deleted_pantry_norm = {_strip_accents(d) for d in raw_live_state["deletedPantryItems"] if str(d).strip()}
+
+    active_deleted_farm_norm: Set[str] = set()
+    if deleted_farm_items is not None:
+        active_deleted_farm_norm = {_strip_accents(d) for d in deleted_farm_items if str(d).strip()}
+    elif is_egm_s48_plus and isinstance(raw_live_state.get("deletedFarmItems"), list):
+        active_deleted_farm_norm = {_strip_accents(d) for d in raw_live_state["deletedFarmItems"] if str(d).strip()}
     if pantry_stock is not None:
         pantry = pantry_stock
     elif "semana 45" in w_lbl_early:
@@ -2040,6 +2098,11 @@ def audit_week_plan(
     harvest_norm_set = set()
     for h in harvest:
         hn = _strip_accents(h)
+        if is_egm_s48_plus and hn in active_deleted_farm_norm:
+            violations.append(
+                f"[R1] El insumo '{h}' figura en deletedFarmItems pero fue declarado activo en Granja El Herami."
+            )
+            continue
         harvest_norm_set.add(hn)
         harvest_norm_set.add(re.sub(r"\s*\bfresc[oa]s?\b", "", hn).strip())
     harvest_norm_set.add("hojas de higo")
@@ -2076,11 +2139,24 @@ def audit_week_plan(
     weekly_breakfast_gelatinas_count = 0
     weekly_veg_family_counts: Dict[str, int] = {}
     seen_lunch_side_vegs: Dict[str, str] = {}
+    weekly_breakfast_starter_fruits: Set[str] = set()
+    seen_culinary_schools: Set[str] = set()
 
     bom_totals: Dict[str, Dict[str, Any]] = {}
 
+    if is_egm_s48_plus and not bool(week_data.get("heptagon_v17")):
+        violations.append(f"[R10-DNA] {w_full_label}: Debe activar obligatoriamente el Heptágono Culinario V17.0 (heptagon_v17=True).")
+
     for d_idx, day in enumerate(days):
         day_name = day.get("day", f"Día {d_idx + 1}")
+        if is_egm_s48_plus:
+            sc_id = str(day.get("culinary_school_id") or "").strip()
+            if not sc_id or sc_id not in SEVEN_CULINARY_SCHOOLS:
+                violations.append(
+                    f"[R10-DNA] {day_name}: Día sin Escuela Culinaria válida del Heptágono V17.0 ('{sc_id}')."
+                )
+            else:
+                seen_culinary_schools.add(sc_id)
         meals = day.get("meals", [])
         if len(meals) != 3:
             violations.append(f"[R1] {day_name}: Debe tener exactamente 3 servicios (encontrados: {len(meals)}).")
@@ -2092,6 +2168,7 @@ def audit_week_plan(
 
         day_veg_to_meals: Dict[str, List[str]] = {}
         day_avocado_locations: List[str] = []
+        day_aroma_counts: Dict[str, int] = {ak: 0 for ak in DOMINANT_AROMATIC_TOKENS}
         day_lunch_prot_key: Optional[str] = None
         day_dinner_prot_key: Optional[str] = None
 
@@ -2131,6 +2208,21 @@ def audit_week_plan(
                     f"[R7/SPLIT-BRAIN] {loc_label}: side_dish_name ('{meal.get('side_dish_name')}') != side.title ('{side.get('title')}')."
                 )
 
+            if require_cook_mode_recipes:
+                for r_field, base_field in [("starter_recipe", starter), ("main_recipe", main), ("side_recipe", side)]:
+                    r_obj = meal.get(r_field)
+                    if not isinstance(r_obj, dict) or not r_obj.get("ingredient_groups") or not r_obj.get("steps"):
+                        violations.append(
+                            f"[R11-EGM] {loc_label}: Falta comanda unificada '{r_field}' para 👩‍🍳 Modo Cocinero."
+                        )
+                    elif r_obj.get("title") != base_field.get("title"):
+                        violations.append(
+                            f"[R11-EGM] {loc_label}: Desincronización de título en '{r_field}' ('{r_obj.get('title')}' != '{base_field.get('title')}')."
+                        )
+
+            meal_aroma_counts: Dict[str, int] = {ak: 0 for ak in DOMINANT_AROMATIC_TOKENS}
+            m_type_norm_early = _strip_accents(m_type)
+
             for c_role, dish in [("starter", starter), ("main", main), ("side", side)]:
                 c_label = f"{loc_label} ({c_role}: '{dish.get('title', '')}')"
                 ings = dish.get("ingredients", [])
@@ -2154,6 +2246,109 @@ def audit_week_plan(
                         violations.append(
                             f"[R1/R3.4] {c_label}: Detectado insumo prohibido o picante irritante '{forbidden}'."
                         )
+
+                # [R1] Verificación dinámica de Cuarentena (`quarantineItems`) y Eliminados (`deletedPantryItems`)
+                for ing_q in ings:
+                    ing_q_norm = _strip_accents(ing_q.get("name", ""))
+                    if ing_q_norm in active_quarantine_norm:
+                        violations.append(
+                            f"[R1/NOM-004] {c_label}: Detectado insumo en Cuarentena Activa ('{ing_q.get('name')}')."
+                        )
+                    if is_egm_s48_plus and ing_q_norm in active_deleted_pantry_norm:
+                        violations.append(
+                            f"[R1] {c_label}: Detectado insumo eliminado en deletedPantryItems ('{ing_q.get('name')}')."
+                        )
+
+                # [R8] Confidencialidad marcaria absoluta (S47+): 0% exposición de MultiSinergix® / AminoSinergix®
+                if curr_wnum_early >= 47:
+                    full_dish_dump = _strip_accents(json.dumps(dish, ensure_ascii=False))
+                    if "multisinergix" in full_dish_dump or "aminosinergix" in full_dish_dump:
+                        violations.append(
+                            f"[R8] {c_label}: Exposición prohibida de denominación interna confidencial (debe figurar únicamente 33Plus® / 34Plus®)."
+                        )
+
+                # Reglas estrictas Protocolo EGM (Semana 48+): [R2], [R4-AROMA], [R5/R12], [R8]
+                if is_egm_s48_plus:
+                    # [R2] 0% Lácteos y 0% Mantequilla en todas las Entradas y en Guarniciones de Comida
+                    if c_role == "starter" or (c_role == "side" and m_type_norm_early == "comida"):
+                        for ing_d in ings:
+                            nm_d = _strip_accents(ing_d.get("name", ""))
+                            if "leche de coco" in nm_d or "leche de almendra" in nm_d:
+                                continue
+                            if any(dt in nm_d for dt in STRICT_DAIRY_AND_BUTTER_TOKENS) or nm_d == "leche":
+                                violations.append(
+                                    f"[R2] {c_label}: Prohibido usar lácteos o mantequilla ('{ing_d.get('name')}') en Entradas o Guarniciones de Comida."
+                                )
+
+                    # [R2] Regla Térmica Circadiana de Grasas: Prohibido calentar/sofreír/hervir Aceite de oliva
+                    if any("aceite de oliva" in _strip_accents(i.get("name", "")) for i in ings):
+                        t_dish_norm = _strip_accents(dish.get("title", ""))
+                        if any(hw in t_dish_norm for hw in ("caldo", "consome", "sopa", "potaje", "veloute", "infusion", "tisana", "ponche")):
+                            violations.append(
+                                f"[R2] {c_label}: Prohibido emplear Aceite de oliva en caldos, consomés o preparaciones hervidas calientes (usar Aceite de coco neutro)."
+                            )
+                        for st_line in steps:
+                            st_norm = _strip_accents(st_line)
+                            st_sanitized = re.sub(
+                                r"\b(fuera\s+del\s+fuego|retirar\s+del\s+fuego|apagar\s+el\s+fuego|en\s+frio|al\s+emplatar)\b",
+                                "",
+                                st_norm,
+                            )
+                            if "aceite de oliva" in st_sanitized and HOT_COOKING_OLIVE_OIL_REGEX.search(st_sanitized):
+                                violations.append(
+                                    f"[R2] {c_label}: Prohibido usar Aceite de oliva en cocción/sofrito caliente ('{st_line}')."
+                                )
+
+                    # [R4-AROMA] Conteo de ácidos y hierbas/especias dominantes por tiempo y día
+                    course_ing_norms = [_strip_accents(i.get("name", "")) for i in ings]
+                    for ak, a_toks in DOMINANT_AROMATIC_TOKENS.items():
+                        if any(any(tk in inm for tk in a_toks) for inm in course_ing_norms):
+                            meal_aroma_counts[ak] += 1
+                            day_aroma_counts[ak] += 1
+
+                    # [R12] 0 Huevos fuera de Desayuno · Plato Fuerte
+                    if not (m_type_norm_early == "desayuno" and c_role == "main"):
+                        if any(_strip_accents(i.get("name", "")) == "huevo" for i in ings):
+                            violations.append(
+                                f"[R12] {c_label}: Prohibido incluir Huevo fuera del Plato Fuerte del Desayuno."
+                            )
+
+                    # [R5/R12] Cero micro-dosis simbólicas (< 30 g para 6 comensales en insumos sólidos/vegetales/proteicos)
+                    MICRO_DOSE_EXEMPT_TOKENS = (
+                        "sal", "pimienta", "oregano", "comino", "curcuma", "clavo", "canela",
+                        "vainilla", "ajo", "romero", "tomillo", "hierbas", "laurel", "achiote",
+                        "anis", "manzanilla", "chai", "albahaca", "cilantro", "hierbabuena",
+                        "menta", "jengibre", "grenetina", "vinagre", "soya", "aceite", "jamaica",
+                        "alcaparra", "premezcla", "cardamomo", "cedron", "lavanda", "tila",
+                        "rooibos", "matcha", "azahar", "mostaza", "semillas de chia",
+                        "33plus", "34plus", "bicarbonato", "polvo para hornear",
+                    )
+                    for ing_m in ings:
+                        nm_m = _strip_accents(ing_m.get("name", ""))
+                        u_m = _strip_accents(ing_m.get("unit", "g"))
+                        amt6_m = float(ing_m.get("amount", 0.0) or 0.0)
+                        if u_m in ("g", "ml") and amt6_m < 30.0 and not any(ex in nm_m for ex in MICRO_DOSE_EXEMPT_TOKENS):
+                            violations.append(
+                                f"[R5/R12] {c_label}: Micro-dosis simbólica prohibida para 6 comensales en '{ing_m.get('name')}' ({amt6_m} {ing_m.get('unit')}; mínimo >= 30 g)."
+                            )
+
+                    # [R8] Controles térmicos y circadianos estrictos en Preparados Funcionales
+                    if c_role == "side" and m_type_norm_early in ("desayuno", "cena"):
+                        temp_str = str(dish.get("serving_temp_c") or "")
+                        m_temp = re.search(r"(\d+(?:\.\d+)?)", temp_str)
+                        if m_temp:
+                            t_val = float(m_temp.group(1))
+                            max_t = 55.0 if m_type_norm_early == "desayuno" else 58.0
+                            if t_val > max_t:
+                                violations.append(
+                                    f"[R8] {c_label}: Temperatura de servicio {t_val}°C excede el límite termolábil ({max_t}°C)."
+                                )
+                        if m_type_norm_early == "cena":
+                            for stim in NIGHT_STIMULANT_TOKENS:
+                                if stim in title_and_ings_text:
+                                    violations.append(
+                                        f"[R8] {c_label}: Prohibido incluir estimulantes nocturnos (teína/cafeína/cacao/teobromina: '{stim}') en Cena · Tiempo 3."
+                                    )
 
                 # [R4.6] validateNoFruitDairyMix: prohibido mezclar fruta con lácteos en el mismo plato
                 # Excepción Semana 46+: Tiempo 3 de Desayuno (Parfait de Yogur Griego con Granada/Fresas y Mousse de Frambuesa con Queso Philadelphia/Yogur Griego)
@@ -2300,6 +2495,7 @@ def audit_week_plan(
 
             # Reglas específicas por tipo de servicio (Desayuno / Comida / Cena)
             if m_type_norm == "desayuno":
+                weekly_breakfast_starter_fruits.update(st_fruits)
                 # Exigencia de Nuez pecana de la granja y Semillas de chía en las 7 entradas de desayuno
                 starter_ings_norm = {_strip_accents(i.get("name", "")): i for i in starter.get("ingredients", [])}
                 if not any("nuez pecana" in k for k in starter_ings_norm):
@@ -2328,6 +2524,28 @@ def audit_week_plan(
                 prot_info = classify_main_protein(main)
                 p_key = prot_info["key"]
                 lunch_dinner_protein_counts[p_key] = lunch_dinner_protein_counts.get(p_key, 0) + 1
+
+                if is_egm_s48_plus:
+                    prot_mass_g = 0.0
+                    for ing_p in main.get("ingredients", []):
+                        nm_p = _strip_accents(ing_p.get("name", ""))
+                        u_p = _strip_accents(ing_p.get("unit", "g"))
+                        amt6_p = float(ing_p.get("amount", 0.0) or 0.0)
+                        if "pollo entero" in nm_p and "piez" in u_p:
+                            prot_mass_g += amt6_p * 1800.0
+                        elif any(
+                            pk in nm_p
+                            for pk in (
+                                "flat steak", "carne molida", "salmon", "mojarra", "pavo",
+                                "pollo", "atun", "sardina", "queso cottage", "queso mozzarella",
+                                "queso manchego", "queso ricotta",
+                            )
+                        ):
+                            prot_mass_g += amt6_p
+                    if prot_mass_g < 660.0 - 1e-6:
+                        violations.append(
+                            f"[R5/R12] {loc_label}: Porción proteica insuficiente en Plato Principal ({prot_mass_g:.1f} g para 6 comensales < 660.0 g = 110 g/comensal) en '{main.get('title')}'."
+                        )
 
                 if m_type_norm == "comida":
                     day_lunch_prot_key = p_key
@@ -2367,6 +2585,13 @@ def audit_week_plan(
                             f"[R8] {loc_label}: El acompañamiento nocturno debe incluir AminoSinergix® (34Plus®)."
                         )
 
+            if is_egm_s48_plus:
+                for ak, a_cnt in meal_aroma_counts.items():
+                    if a_cnt > 1:
+                        violations.append(
+                            f"[R4-AROMA] {loc_label}: El ácido/aromático dominante '{ak}' se repite en {a_cnt} tiempos del mismo servicio (máximo permitido: 1 tiempo por servicio)."
+                        )
+
             # [R11] Verificación contra MEAL_FEEDBACK_LEDGER (si aplica)
             if feedback_ledger:
                 for c_role, dish in [("starter", starter), ("main", main), ("side", side)]:
@@ -2382,6 +2607,16 @@ def audit_week_plan(
             if len(used_meals) > 1:
                 violations.append(
                     f"[R4] {day_name}: El vegetal '{v_key}' se repite en múltiples servicios del mismo día ({', '.join(used_meals)})."
+                )
+
+        if is_egm_s48_plus:
+            if day_aroma_counts.get("oregano", 0) > 1:
+                violations.append(
+                    f"[R4-AROMA] {day_name}: 'Orégano' aparece {day_aroma_counts['oregano']} veces en el mismo día (tope máximo diario: 1)."
+                )
+            if day_aroma_counts.get("limones", 0) > 2:
+                violations.append(
+                    f"[R4-AROMA] {day_name}: 'Limones' aparece {day_aroma_counts['limones']} veces en el mismo día (tope máximo diario: 2)."
                 )
 
         # [R5] Unicidad estricta de Aguacate (<= 1 vez por día en los 9 tiempos)
@@ -2418,6 +2653,16 @@ def audit_week_plan(
         weekly_fat_g += day_fat
         weekly_prot_g += day_prot
         weekly_carbs_g += day_carbs
+
+    if is_egm_s48_plus:
+        if len(days) == 7 and len(seen_culinary_schools) < 7:
+            violations.append(
+                f"[R10-DNA] El Heptágono V17.0 exige las 7 Escuelas Culinarias distintas (1 por día; encontradas: {len(seen_culinary_schools)})."
+            )
+        if len(weekly_breakfast_starter_fruits) < 2:
+            violations.append(
+                f"[R4.6] Monotonía de fruta matutina detectada ({sorted(weekly_breakfast_starter_fruits)}): se exige diversidad >= 2 frutas distintas en las 7 entradas de desayuno."
+            )
 
     # [R8] Exigencia de mínimo 5 Gelatinas de Grenetina con 33Plus® por semana en acompañamiento matutino (S43-S45; en S46+ se exigen 7 preparados matutinos diversos)
     if curr_wnum_early < 46 and weekly_breakfast_gelatinas_count < 5:
@@ -2630,11 +2875,17 @@ def audit_week_plan(
                                 pm_type = pm_obj.get("meal_type", "")
                                 p_main = pm_obj.get("main") or {}
                                 dna_main_p = compute_dish_structural_dna(p_main)
-                                if dna_main_c == dna_main_p:
+                                c_title_m = _strip_accents(c_main.get("title") or "")
+                                p_title_m = _strip_accents(p_main.get("title") or "")
+                                if is_egm_s48_plus and c_title_m and c_title_m == p_title_m:
+                                    violations.append(
+                                        f"[R10-DNA] Plato Principal Repetido en Ventana de 4 Semanas en {d_label} {m_label} ('{c_main.get('title')}') contra {w_tag} {pd_name} {pm_type}."
+                                    )
+                                elif dna_main_c == dna_main_p:
                                     violations.append(
                                         f"[R10-DNA] Colisión de ADN Estructural {dna_main_c} en {d_label} {m_label} ('{c_main.get('title')}') contra {w_tag} {pd_name} {pm_type} ('{p_main.get('title')}')."
                                     )
-                                elif dna_main_c[0] == dna_main_p[0]:
+                                elif is_egm_s48_plus or dna_main_c[0] == dna_main_p[0]:
                                     jac_m = compute_dish_jaccard_similarity(c_main, p_main)
                                     if jac_m >= 0.60:
                                         violations.append(
@@ -2983,10 +3234,14 @@ def assert_zero_violations(
     feedback_ledger: Optional[List[Dict[str, Any]]] = None,
     meal_diners_state: Optional[Dict[str, Any]] = None,
     history_weeks: Optional[List[Dict[str, Any]]] = None,
+    quarantine_items: Optional[List[str]] = None,
+    deleted_pantry_items: Optional[List[str]] = None,
+    deleted_farm_items: Optional[List[str]] = None,
+    require_cook_mode_recipes: bool = False,
 ) -> Dict[str, Any]:
     """
     Compuerta Dura (Hard-Gate) de Compilación:
-    Ejecuta `audit_week_plan` y lanza `RuntimeError` si existe siquiera 1 violación en [R1]–[R11].
+    Ejecuta `audit_week_plan` y lanza `RuntimeError` si existe siquiera 1 violación en [R1]–[R12].
     """
     report = audit_week_plan(
         week_data=week_data,
@@ -2997,6 +3252,10 @@ def assert_zero_violations(
         feedback_ledger=feedback_ledger,
         meal_diners_state=meal_diners_state,
         history_weeks=history_weeks,
+        quarantine_items=quarantine_items,
+        deleted_pantry_items=deleted_pantry_items,
+        deleted_farm_items=deleted_farm_items,
+        require_cook_mode_recipes=require_cook_mode_recipes,
     )
     if not report["passed"]:
         w_label = week_data.get("week_label") or week_data.get("week_name") or "Semana Desconocida"

@@ -11,9 +11,9 @@
   "sams_ticket_store": "Sam's Club Querétaro + Bodega Aurrera Tasquillo + Mercado Local",
   "sams_ticket_total_mxn": 5127.48,
   "extracted_from": "Google Chrome LocalStorage LevelDB (017170.ldb, seq=286761)",
-  "leveldb_seq": 286761,
+  "leveldb_seq": 289500,
   "updated_at": "2026-11-21T06:12:39.939505",
-  "activeWeek": "Semana 47 (15 al 21 de Noviembre de 2026)",
+  "activeWeek": "Semana 48 (22 al 28 de Noviembre de 2026)",
   "activeDiners": 6,
   "selectedHarvest": [
     "Nopales",
@@ -2598,5 +2598,6 @@
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Desayuno": 6,
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Comida": 4,
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Cena": 2
-  }
+  },
+  "v69_egm_button_cert_rev27": true
 }
