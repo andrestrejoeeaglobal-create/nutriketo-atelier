@@ -8441,24 +8441,23 @@ def _apply_future_heptagon_cycle_adjustments(
                 ],
             ),
             _course(
-                title="Gelatina Rubí de Rubíes de Granada de la Granja y Anís Estrella (4°C) con 33Plus®",
-                technique="pomegranate_star_anise_gelatin_33plus_s49",
-                serving_temp_c="4°C",
-                note="Preparado funcional matutino 3/7 de colágeno con 33Plus®.",
-                thermo="Cuajado a 4°C tras integrar 33Plus® bajo 40°C.",
+                title="Infusión Fría Rubí de Granada de la Granja y Anís Estrella (6°C) con 33Plus®",
+                technique="pomegranate_star_anise_chilled_infusion_33plus_s49",
+                serving_temp_c="6°C",
+                note="Preparado funcional matutino 3/7 de infusión fría antioxidante con 33Plus®.",
+                thermo="Infusión previa enfriada a 6°C.",
                 flavor="Granada de la granja y anís estrella.",
-                texture="Gel cristalino a 4°C.",
-                ccp="Integrar 33Plus® (30 g) bajo 40°C.",
+                texture="Infusión cristalina con rubíes de granada a 6°C.",
+                ccp="Integrar 33Plus® (30 g) a 6°C.",
                 ingredients=[
                     _ing("Granadas", 180, "g", CAT_FRUIT),
-                    _ing("Grenetina", 18, "g", CAT_SPICE),
                     _ing("Anís estrella", 3, "g", CAT_SPICE),
-                    _ing("Agua purificada", 720, "ml", CAT_SPICE),
+                    _ing("Agua purificada", 840, "ml", CAT_SPICE),
                     _ing("33Plus®", 30, "g", CAT_SUPP),
                 ],
                 steps=[
-                    "Infusionar el anís estrella, colar, disolver la grenetina hidratada y atemperar bajo 40°C.",
-                    "Integrar los 30 g de 33Plus®, disponer los arilos de granada en copas y refrigerar a 4°C.",
+                    "Infusionar el anís estrella en 180 ml de agua purificada, colar y enfriar con el resto del agua helada.",
+                    "Integrar los 30 g de 33Plus® en frío y servir sobre los arilos de granada a 6°C.",
                 ],
             ),
             _course(
@@ -8483,14 +8482,14 @@ def _apply_future_heptagon_cycle_adjustments(
                 ],
             ),
             _course(
-                title="Horchata Matutina de Nuez de la India, Té Chai y Vainilla (8°C) con 33Plus®",
-                technique="cashew_chai_morning_horchata_33plus_s49",
-                serving_temp_c="8°C",
-                note="Preparado funcional matutino 5/7 especiado en frío con 33Plus®.",
-                thermo="Licuado en frío a 8°C.",
-                flavor="Nuez de la India con infusión fría de té chai.",
-                texture="Horchata aterciopelada a 8°C.",
-                ccp="Integrar 33Plus® (30 g) en frío.",
+                title="Cappuccino Vegetal Matutino de Nuez de la India, Té Chai y Vainilla (52°C) con 33Plus®",
+                technique="cashew_chai_morning_vegetal_cappuccino_33plus_s49",
+                serving_temp_c="52°C",
+                note="Preparado funcional matutino 5/7 en formato cappuccino vegetal espumoso a 52°C con 33Plus®.",
+                thermo="Infusión templada y espumado a 52°C.",
+                flavor="Nuez de la India cremosa con infusión de té chai y vainilla.",
+                texture="Espuma aterciopelada estilo barista a 52°C.",
+                ccp="Templar a 52°C antes de integrar 33Plus® (30 g).",
                 ingredients=[
                     _ing("Nuez de la India", 90, "g", CAT_FAT),
                     _ing("Té chai", 10, "g", CAT_SPICE),
@@ -8499,8 +8498,8 @@ def _apply_future_heptagon_cycle_adjustments(
                     _ing("33Plus®", 30, "g", CAT_SUPP),
                 ],
                 steps=[
-                    "Infusionar el té chai en 200 ml de agua caliente, colar y enfriar con los 700 ml restantes; licuar con la nuez de la India y vainilla.",
-                    "Integrar los 30 g de 33Plus® y servir a 8°C.",
+                    "Infusionar el té chai en agua purificada caliente, colar y atemperar a 52°C; licuar con la nuez de la India y vainilla hasta espumar.",
+                    "Integrar los 30 g de 33Plus® y servir a 52°C.",
                 ],
             ),
             _course(
@@ -8525,24 +8524,24 @@ def _apply_future_heptagon_cycle_adjustments(
                 ],
             ),
             _course(
-                title="Batido Esmeralda de Pistaches, Coco Rallado y Albahaca (6°C) con 33Plus®",
-                technique="pistachio_coconut_basil_smoothie_33plus_s49",
+                title="Tiramisú Keto Blanco en Copa de Pistaches, Coco Rallado y Albahaca (6°C) con 33Plus®",
+                technique="white_keto_pistachio_coconut_tiramisu_33plus_s49",
                 serving_temp_c="6°C",
-                note="Preparado funcional matutino 7/7 en frío con pistaches y 33Plus®.",
-                thermo="Licuado en frío a 6°C.",
-                flavor="Pistache tostado, coco y albahaca.",
-                texture="Batido sedoso a 6°C.",
+                note="Preparado funcional matutino 7/7 de cuchara en frío con pistaches y 33Plus®.",
+                thermo="Montaje en frío a 6°C.",
+                flavor="Pistache tostado, crema de coco y albahaca aromática.",
+                texture="Capas cremosas con crocancia de pistache a 6°C.",
                 ccp="Integrar 33Plus® (30 g) en frío.",
                 ingredients=[
                     _ing("Pistaches", 50, "g", CAT_FAT),
                     _ing("Coco rallado", 60, "g", CAT_FAT),
                     _ing("Albahaca", 10, "g", CAT_SPICE),
-                    _ing("Agua purificada", 840, "ml", CAT_SPICE),
+                    _ing("Agua purificada", 540, "ml", CAT_SPICE),
                     _ing("33Plus®", 30, "g", CAT_SUPP),
                 ],
                 steps=[
-                    "Licuar en frío los pistaches con el coco rallado, las hojas de albahaca y el agua purificada.",
-                    "Integrar los 30 g de 33Plus® y servir a 6°C.",
+                    "Emulsionar en frío el coco rallado con el agua purificada, las hojas de albahaca y los 30 g de 33Plus® hasta textura cremosa.",
+                    "Montar en copas alternando con los pistaches tostados picados y servir a 6°C.",
                 ],
             ),
         ]
@@ -8570,24 +8569,24 @@ def _apply_future_heptagon_cycle_adjustments(
                 ],
             ),
             _course(
-                title="Batido Nocturno de Queso Cottage, Almendra Fileteada y Canela (8°C) con 34Plus®",
-                technique="cottage_almond_cinnamon_night_smoothie_34plus_s49",
-                serving_temp_c="8°C",
-                note="Preparado funcional nocturno 2/7 (0% Teína) de caseína lenta con 34Plus®.",
-                thermo="Licuado en frío a 8°C.",
-                flavor="Queso cottage sedoso, almendra tostada y canela.",
-                texture="Batido espeso a 8°C.",
+                title="Cheesecake Deconstruido Nocturno de Queso Cottage, Almendra Fileteada y Canela (6°C) con 34Plus®",
+                technique="deconstructed_cottage_almond_night_cheesecake_34plus_s49",
+                serving_temp_c="6°C",
+                note="Preparado funcional nocturno 2/7 (0% Teína) de caseína lenta en copa con 34Plus®.",
+                thermo="Procesado en frío a 6°C.",
+                flavor="Queso cottage sedoso sobre crumble de almendra tostada y canela.",
+                texture="Crema espesa de cuchara con base crujiente a 6°C.",
                 ccp="Integrar 34Plus® (30 g) en frío.",
                 ingredients=[
                     _ing("Queso cottage", 360, "g", CAT_DAIRY),
                     _ing("Almendras fileteadas", 50, "g", CAT_FAT),
                     _ing("Canela molida", 3, "g", CAT_SPICE),
-                    _ing("Agua purificada", 480, "ml", CAT_SPICE),
+                    _ing("Agua purificada", 300, "ml", CAT_SPICE),
                     _ing("34Plus®", 30, "g", CAT_SUPP),
                 ],
                 steps=[
-                    "Licuar en frío el queso cottage con las almendras fileteadas, la canela y el agua purificada.",
-                    "Integrar los 30 g de 34Plus® y servir a 8°C.",
+                    "Disponer las almendras fileteadas tostadas con canela como crumble en la base de 6 copas.",
+                    "Procesar en frío el queso cottage con el agua purificada y los 30 g de 34Plus® hasta punto de seda y coronar a 6°C.",
                 ],
             ),
             _course(
@@ -8612,25 +8611,24 @@ def _apply_future_heptagon_cycle_adjustments(
                 ],
             ),
             _course(
-                title="Lassi Nocturno de Queso Philadelphia, Yogur Griego y Orégano Suave (8°C) con 34Plus®",
-                technique="philadelphia_yogurt_herb_night_lassi_34plus_s49",
-                serving_temp_c="8°C",
-                note="Preparado funcional nocturno 4/7 (0% Teína) cremoso en frío con 34Plus®.",
-                thermo="Batido en frío a 8°C.",
-                flavor="Queso Philadelphia y yogur griego con infusión suave de orégano y limón real.",
-                texture="Lassi sedoso a 8°C.",
-                ccp="Integrar 34Plus® (30 g) en frío.",
+                title="Atole Cremoso Nocturno de Queso Philadelphia, Yogur Griego y Orégano Suave (52°C) con 34Plus®",
+                technique="philadelphia_yogurt_herb_night_atole_34plus_s49",
+                serving_temp_c="52°C",
+                note="Preparado funcional nocturno 4/7 (0% Teína) tibio y reconfortante a 52°C con 34Plus®.",
+                thermo="Emulsión tibia a 52°C.",
+                flavor="Queso Philadelphia y yogur griego con infusión suave de orégano.",
+                texture="Atole cetogénico sedoso a 52°C.",
+                ccp="Templar a 52°C antes de integrar 34Plus® (30 g).",
                 ingredients=[
                     _ing("Queso Philadelphia", 120, "g", CAT_DAIRY),
                     _ing("Yogur griego", 240, "g", CAT_DAIRY),
                     _ing("Orégano", 2, "g", CAT_SPICE),
-                    _ing("Limones", 30, "g", CAT_VEG),
-                    _ing("Agua purificada", 420, "ml", CAT_SPICE),
+                    _ing("Agua purificada", 480, "ml", CAT_SPICE),
                     _ing("34Plus®", 30, "g", CAT_SUPP),
                 ],
                 steps=[
-                    "Infusionar el orégano en 100 ml de agua, colar y enfriar; licuar con el queso Philadelphia, el yogur griego, el limón y el agua restante.",
-                    "Integrar los 30 g de 34Plus® y servir a 8°C.",
+                    "Infusionar el orégano en el agua purificada, colar y atemperar a 52°C; licuar con el queso Philadelphia y el yogur griego.",
+                    "Integrar los 30 g de 34Plus® y servir a 52°C.",
                 ],
             ),
             _course(
@@ -10238,6 +10236,54 @@ def _enforce_egm_v18_future_week_compliance(
     tw = int(target_week)
     q_set = {_strip_accents(x) for x in (quarantine_items or []) if str(x).strip()}
     del_p_set = {_strip_accents(x) for x in (deleted_pantry_items or []) if str(x).strip()}
+
+    # 0. En Ciclo A futuro (S49, S53, S57...), garantizar 7/7 vegetales únicos individuales en guarnición de Comida ([R4-SIDE]: pepino en Jueves)
+    if cycle_id == "A" and tw >= 49:
+        days_list[4]["meals"][1]["starter"] = _course(
+            title="Ensalada Bistró de Lechuga Romana y Pistaches Tostados con Vinagreta Francesa de Mostaza, Limón Real, Orégano y Aceite de Oliva",
+            technique=f"european_bistro_romaine_pistachio_salad_s{tw}",
+            note="Ensalada verde obligatoria para plato denso de carne molida ([R2]), 100% libre de lácteos y mantequilla.",
+            thermo="Emplatado en frío a 8°C.",
+            flavor="Vinagreta francesa de mostaza, limón real, orégano y aceite de oliva con pistaches sobre lechuga romana.",
+            texture="Hojas crujientes y pistaches tostados.",
+            ccp="Cero lácteos ni mantequilla en la entrada ([R2]).",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Pistaches", 50, "g", CAT_FAT),
+                _ing("Mostaza", 60, "g", CAT_SPICE),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de oliva", 18, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Cortar la lechuga romana en trozos regulares y disponer con los pistaches tostados.",
+                "Emulsionar la mostaza con jugo de limón real, aceite de oliva extra virgen, orégano y sal de mar, y aderezar en frío al servir.",
+            ],
+        )
+        days_list[4]["meals"][1]["starter_name"] = days_list[4]["meals"][1]["starter"]["title"]
+
+        days_list[4]["meals"][1]["side"] = _course(
+            title="Carpaccio Bistró de Pepino en Láminas Finas con Ajonjolí Tostado, Vinagre de Vino Tinto y Aceite de Oliva Extra Virgen",
+            technique=f"bistro_chilled_cucumber_sesame_carpaccio_s{tw}",
+            note="Quinta guarnición de Comida 100% distinta ([R4-SIDE] 5/7: pepino), 0% lácteos y aceite de oliva aplicado estrictamente en frío ([R2]).",
+            thermo="Servicio en frío a 8°C.",
+            flavor="Pepino laminado con ajonjolí tostado, vinagre de vino tinto y aceite de oliva extra virgen.",
+            texture="Láminas crujientes y ligeras.",
+            ccp="7/7 vegetales individuales distintos en guarniciones de Comida ([R4-SIDE]) y 0% lácteos ([R2]).",
+            ingredients=[
+                _ing("Pepino", 360, "g", CAT_VEG),
+                _ing("Ajonjolí", 24, "g", CAT_FAT),
+                _ing("Vinagre de vino tinto", 18, "ml", CAT_SPICE),
+                _ing("Aceite de oliva", 18, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Laminar finamente el pepino en plato frío y espolvorear el ajonjolí tostado.",
+                "Aliñar en frío fuera del fuego con el vinagre de vino tinto, el aceite de oliva extra virgen y sal de mar.",
+            ],
+        )
+        days_list[4]["meals"][1]["side_dish_name"] = days_list[4]["meals"][1]["side"]["title"]
 
     # 1. En Ciclo B futuro (S50, S54...), actualizar Domingo Comida (disyunción Jaccard < 0.60 contra S47) y reemplazar preparados nocturnos con cacao (Martes y Sábado)
     if cycle_id == "B" and tw >= 50:

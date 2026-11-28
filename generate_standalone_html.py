@@ -2096,7 +2096,7 @@ def generate_standalone():
 
     future_canonical_weeks = {}
     _hist_chain = [plan_45_dict, plan_46_dict, plan_47_dict]
-    for _fw_num in range(48, 54):
+    for _fw_num in range(48, 57):
         _fw_plan = generate_week_with_tilo_cortex(_fw_num, history_weeks=_hist_chain)
         for _fday in _fw_plan.get("days", []):
             for _fmeal in _fday.get("meals", []):
@@ -2702,71 +2702,42 @@ function _computeDishJaccardSimilarityHardGate(dishA, dishB) {
   return union > 0 ? inter / union : 0.0;
 }
 
-const _HG_FUNCTIONAL_PREP_FORMATS = [
-  ['ponche_cremoso_invernal', ['ponche cremoso invernal', 'winter_coconut_apple_punch_34plus']],
-  ['ponche_navideno', ['ponche navideno', 'ruby_christmas_apple_punch_33plus', 'holiday_clarified_apple_clove_punch']],
-  ['nice_cream_sorbete', ['sorbete', 'nice-cream', 'nice cream', 'helado']],
-  ['porridge_no_oats', ['porridge', 'no-oats', 'no oats']],
-  ['cheesecake_crumble', ['cheesecake', 'deconstruido', 'crumble']],
-  ['crema_catalana_keto', ['crema catalana']],
-  ['bombones_frios', ['bombones helados']],
-  ['cappuccino_vegetal', ['cappuccino vegetal', 'cappuccino']],
-  ['tonic_botanico', ['tonico botanico', 'tonic botanico']],
-  ['flan_frio_colageno', ['flan frio']],
-  ['tiramisu_keto', ['tiramisu']],
-  ['espuma_fria_frutal', ['espuma fria']],
-  ['emulsion_ajonjoli', ['emulsion de ajonjoli', 'emulsion ajonjoli']],
-  ['nectar_prensado', ['nectar prensado']],
-  ['copa_semillas_crocante', ['copa crocante']],
-  ['veloute_dulce_nuez', ['veloute dulce']],
-  ['granita_cristalina', ['granita cristalina']],
-  ['crema_halva', ['halva', 'tahini']],
-  ['atole_pepita', ['atole']],
-  ['trufa_fat_bomb', ['trufa', 'trufas', 'fat bomb', 'fat bombs', 'bocado']],
-  ['panna_cotta_bavarois', ['panna cotta', 'bavarois']],
-  ['mousse_batido_queso', ['mousse']],
-  ['parfait_cuchara', ['parfait']],
-  ['natilla_tibia', ['natilla', 'custard']],
-  ['gelatina_colageno', ['gelatina', 'aspic']],
-  ['lassi_probiotico', ['lassi']],
-  ['horchata_vegetal', ['horchata']],
-  ['leche_dorada', ['leche dorada', 'golden milk']],
-  ['leche_tibia_nueces', ['leche persa', 'leche tibia', 'crema nocturna', 'emulsion tibia']],
-  ['chai_latte', ['chai latte', 'chai']],
-  ['iced_matcha_latte', ['matcha']],
-  ['batido_smoothie', ['batido', 'smoothie']],
-  ['agua_botanica_fria', ['agua botanica', 'elixir verde', 'prensado en frio']],
-  ['infusion_tisana', ['infusion', 'tisana', 'elixir sedante', 'te ']]
-];
-
 const _HG_FUNCTIONAL_PREP_BASES = [
-  ['leche_coco_invernal', ['ponche cremoso invernal', 'winter_coconut_apple_punch_34plus']],
-  ['premezcla_manzana_especias', ['premezcla navidena', 'manzana deshidratada', 'mezcla navidena']],
+  ['leche_coco_invernal', ['winter_coconut_apple_punch', 'ponche cremoso invernal']],
+  ['premezcla_manzana_especias', ['premezcla navidena', 'manzana deshidratada']],
+  ['te_matcha', ['matcha']],
+  ['rooibos_rojo', ['rooibos']],
+  ['corazones_canamo_linaza', ['canamo', 'linaza']],
+  ['pulpa_maracuya', ['maracuya']],
+  ['lavanda_pasiflora', ['lavanda']],
+  ['hojas_higo', ['hojas de higo', 'hoja de higo']],
   ['semilla_calabaza', ['semilla de calabaza', 'pepita']],
-  ['tahini_ajonjoli', ['tahini', 'ajonjoli']],
-  ['canamo_linaza', ['canamo', 'linaza']],
-  ['pistache', ['pistache']],
-  ['almendra_fileteada', ['almendras fileteadas', 'almendra fileteada']],
-  ['aguacate', ['aguacate']],
-  ['maracuya', ['maracuya']],
+  ['tahini_ajonjoli', ['tahini']],
+  ['ajonjoli', ['ajonjoli']],
   ['mora_azul', ['mora azul', 'blueberry']],
-  ['frambuesa', ['frambuesa']],
-  ['zarzamora', ['zarzamora']],
-  ['fresa', ['fresa']],
-  ['granada', ['granada']],
+  ['aguacate', ['aguacate']],
+  ['pistaches', ['pistache']],
+  ['almendras_fileteadas', ['almendras fileteadas', 'almendra fileteada']],
+  ['flor_tila_toronjil', ['tila', 'toronjil']],
+  ['cacao', ['cacao']],
+  ['semillas_chia', ['chia']],
   ['queso_cottage', ['cottage']],
   ['queso_philadelphia', ['philadelphia']],
-  ['queso_ricotta', ['ricotta']],
-  ['yogur_griego', ['yogur griego', 'yogur']],
-  ['leche_almendra', ['leche de almendra']],
-  ['leche_coco', ['leche de coco']],
-  ['coco_rallado', ['coco rallado']],
+  ['yogur_griego', ['yogur']],
   ['nuez_india', ['nuez de la india']],
   ['nuez_pecana', ['nuez pecana']],
-  ['semillas_mixtas', ['semillas y nueces mixtas']],
-  ['chia', ['chia']],
+  ['semillas_mixtas', ['semillas y nueces mixtas', 'nueces mixtas']],
+  ['coco_rallado', ['coco rallado']],
+  ['granada', ['granada']],
+  ['frambuesas', ['frambuesa']],
+  ['zarzamora', ['zarzamora']],
+  ['fresas', ['fresa']],
+  ['jamaica', ['jamaica']],
+  ['te_chai', ['chai']],
+  ['manzanilla', ['manzanilla']],
+  ['curcuma', ['curcuma']],
   ['apio_pepino', ['apio', 'pepino']],
-  ['agua_infusion', ['agua purificada']]
+  ['limon', ['limon']]
 ];
 
 function isHolidayChristmasPunchExempt(course, wNum) {
@@ -2776,27 +2747,28 @@ function isHolidayChristmasPunchExempt(course, wNum) {
   const tech = _normTextHardGate(course.technique || course.cooking_technique || '');
   if (tech === 'ruby_christmas_apple_punch_33plus_s47' || tech === 'holiday_clarified_apple_clove_punch_33plus') return true;
   const titleN = _normTextHardGate(course.title || course.name || '');
-  return titleN.includes('ponche navideno');
+  const ingsN = ((course.ingredients || []).map(i => _normTextHardGate(i.name || ''))).join(' | ');
+  return titleN.includes('ponche navideno') && (ingsN.includes('premezcla navidena') || ingsN.includes('manzana deshidratada'));
 }
 
 const _HG_FUNCTIONAL_PREP_BOTANICALS = [
-  ['lavanda_pasiflora', ['lavanda', 'pasiflora']],
-  ['hoja_higo_cedron', ['hojas de higo', 'hoja de higo', 'cedron', 'hinojo']],
-  ['rooibos_anis', ['rooibos', 'anis estrella']],
-  ['matcha', ['matcha']],
   ['albahaca', ['albahaca']],
+  ['anis_estrella', ['anis estrella', 'anis']],
+  ['cardamomo_verde', ['cardamomo']],
   ['hierbabuena', ['hierbabuena']],
-  ['azahar', ['azahar']],
-  ['cardamomo', ['cardamomo']],
-  ['te_chai', ['te chai', 'chai']],
-  ['curcuma', ['curcuma']],
-  ['manzanilla', ['manzanilla']],
-  ['jamaica', ['jamaica']],
-  ['toronjil', ['toronjil']],
+  ['pasiflora', ['pasiflora']],
+  ['agua_azahar', ['azahar']],
+  ['cedron_hinojo', ['cedron', 'hinojo']],
+  ['coco_rallado', ['coco rallado']],
+  ['leche_coco', ['leche de coco']],
+  ['leche_almendra', ['leche de almendra']],
   ['menta', ['menta']],
-  ['romero', ['romero']],
+  ['jengibre', ['jengibre']],
   ['tomillo', ['tomillo']],
+  ['romero', ['romero']],
   ['clavo', ['clavo']],
+  ['oregano', ['oregano']],
+  ['hierbas_finas', ['hierbas finas']],
   ['canela', ['canela']],
   ['vainilla', ['vainilla']],
   ['limon', ['limon']]
@@ -2804,23 +2776,61 @@ const _HG_FUNCTIONAL_PREP_BOTANICALS = [
 
 function computeFunctionalPrepDna(course) {
   const c = course || {};
-  const titleNorm = _normTextHardGate(c.title || '');
-  const techNorm = _normTextHardGate(c.technique || '');
+  const t = _normTextHardGate(c.title || c.name || '');
+  const tech = _normTextHardGate(c.technique || c.cooking_technique || '');
   const ingsNorm = (c.ingredients || []).map(i => _normTextHardGate(i.name || '')).filter(Boolean);
-  const fullTxt = `${titleNorm} | ${techNorm} | ${ingsNorm.join(' | ')}`;
   const ingsTxt = ingsNorm.join(' | ');
+  const tTech = `${t} ${tech}`;
+  const full = `${tTech} ${ingsTxt}`;
 
-  let fmt = 'preparado_funcional';
-  for (const [fKey, fPats] of _HG_FUNCTIONAL_PREP_FORMATS) {
-    if (fPats.some(p => fullTxt.includes(p))) { fmt = fKey; break; }
-  }
-  let base = 'agua_infusion';
+  let fmt = 'funcional_estandar';
+  if (tTech.includes('ponche cremoso invernal') || tech.includes('winter_coconut_apple_punch_34plus')) fmt = 'ponche_cremoso_invernal';
+  else if (tTech.includes('ponche navideno') || tech.includes('ruby_christmas_apple_punch_33plus') || tech.includes('holiday_clarified_apple_clove_punch')) fmt = 'ponche_navideno';
+  else if (['sorbete', 'nice-cream', 'nice cream'].some(w => tTech.includes(w))) fmt = 'sorbete_nice_cream';
+  else if (tTech.includes('iced matcha') || (full.includes('matcha') && tTech.includes('espuma'))) fmt = 'iced_matcha_espuma';
+  else if (tTech.includes('cappuccino vegetal') || tTech.includes('cappuccino')) fmt = 'cappuccino_vegetal';
+  else if (tTech.includes('tonic botanico') || tTech.includes('tonico botanico')) fmt = 'tonic_botanico';
+  else if (tTech.includes('flan frio')) fmt = 'flan_frio_colageno';
+  else if (tTech.includes('tiramisu')) fmt = 'tiramisu_keto';
+  else if (tTech.includes('crema catalana')) fmt = 'crema_catalana_keto';
+  else if (tTech.includes('espuma fria')) fmt = 'espuma_fria_frutal';
+  else if (tTech.includes('emulsion de ajonjoli') || tTech.includes('emulsion ajonjoli')) fmt = 'emulsion_ajonjoli';
+  else if (tTech.includes('nectar prensado')) fmt = 'nectar_prensado';
+  else if (tTech.includes('copa crocante')) fmt = 'copa_semillas_crocante';
+  else if (tTech.includes('veloute dulce')) fmt = 'veloute_dulce_nuez';
+  else if (tTech.includes('granita cristalina')) fmt = 'granita_cristalina';
+  else if (tTech.includes('bombones helados')) fmt = 'bombones_frios';
+  else if (['batido', 'smoothie'].some(w => tTech.includes(w))) fmt = 'batido_smoothie';
+  else if (['porridge', 'no-oats'].some(w => tTech.includes(w))) fmt = 'porridge_no_oats';
+  else if (tTech.includes('lassi')) fmt = 'lassi';
+  else if (tTech.includes('agua botanica')) fmt = 'agua_botanica_espumosa';
+  else if (tTech.includes('horchata')) fmt = 'horchata';
+  else if (tTech.includes('leche persa')) fmt = 'leche_persa';
+  else if (tTech.includes('halva') || tTech.includes('crema helada')) fmt = 'crema_helada_halva';
+  else if (tTech.includes('atole')) fmt = 'atole';
+  else if (tTech.includes('cheesecake')) fmt = 'cheesecake_deconstruido';
+  else if (tTech.includes('trufa') || tTech.includes('fat bomb')) fmt = 'trufas_fat_bombs';
+  else if (tTech.includes('panna cotta')) fmt = 'panna_cotta';
+  else if (tTech.includes('bavarois')) fmt = 'bavarois';
+  else if (tTech.includes('mousse')) fmt = 'mousse';
+  else if (tTech.includes('parfait')) fmt = 'parfait';
+  else if (tTech.includes('pudding')) fmt = 'pudding_chia';
+  else if (tTech.includes('natilla')) fmt = 'natilla';
+  else if (tTech.includes('granizado') || tTech.includes('slushie')) fmt = 'granizado_slushie';
+  else if (tTech.includes('elixir verde') || tTech.includes('prensado en frio')) fmt = 'elixir_verde';
+  else if (tTech.includes('leche dorada') || tTech.includes('golden milk')) fmt = 'leche_dorada';
+  else if (tTech.includes('chai latte')) fmt = 'chai_latte';
+  else if (tTech.includes('crema')) fmt = 'crema_tibia';
+  else if (tTech.includes('gelatina') || ingsTxt.includes('grenetina')) fmt = 'gelatina';
+  else if (['tisana', 'infusion', 'elixir'].some(w => tTech.includes(w))) fmt = 'tisana_infusion';
+
+  let base = 'agua_botanica';
   for (const [bKey, bPats] of _HG_FUNCTIONAL_PREP_BASES) {
-    if (bPats.some(p => ingsTxt.includes(p) || titleNorm.includes(p))) { base = bKey; break; }
+    if (bPats.some(p => full.includes(p))) { base = bKey; break; }
   }
   let bot = 'neutro';
   for (const [btKey, btPats] of _HG_FUNCTIONAL_PREP_BOTANICALS) {
-    if (btPats.some(p => ingsTxt.includes(p) || titleNorm.includes(p))) { bot = btKey; break; }
+    if (btKey !== base && btPats.some(p => full.includes(p))) { bot = btKey; break; }
   }
   return `${fmt}|${base}|${bot}`;
 }
@@ -2833,25 +2843,16 @@ function _computeFunctionalPrepJaccardSimilarityHardGate(courseA, courseB) {
     s.add('fmt:' + dna[0]);
     s.add('base:' + dna[1]);
     s.add('bot:' + dna[2]);
-    const ingsNorm = ((c && c.ingredients) || []).map(i => _normTextHardGate(i.name || '')).filter(Boolean);
-    const ignore = new Set(['agua purificada', '33plus', '34plus', 'multisinergix', 'aminosinergix', 'sal de mar']);
-    ingsNorm.forEach(ing => {
-      if (ignore.has(ing) || ing.includes('33plus') || ing.includes('34plus') || ing.includes('sinergix')) return;
-      let matched = false;
-      for (const [bKey, bPats] of _HG_FUNCTIONAL_PREP_BASES) {
-        if (bKey !== 'agua_infusion' && bPats.some(p => ing.includes(p))) {
-          s.add('ing:' + bKey);
-          matched = true;
-        }
-      }
-      for (const [btKey, btPats] of _HG_FUNCTIONAL_PREP_BOTANICALS) {
-        if (btPats.some(p => ing.includes(p))) {
-          s.add('ing:' + btKey);
-          matched = true;
-        }
-      }
-      if (!matched) s.add('ing:' + ing);
-    });
+    const rawIngs = ((c && c.ingredients) || []).map(i => _normTextHardGate(i.name || '')).filter(Boolean);
+    const ignoredUniversal = new Set([
+      'agua purificada', '33plus®', '34plus®', '33plus', '34plus',
+      'multisinergix®', 'aminosinergix®', 'multisinergix', 'aminosinergix',
+      'extracto de vainilla', 'pimienta negra'
+    ]);
+    const primaryIngs = rawIngs.filter(nm => nm && !ignoredUniversal.has(nm) && !['33plus', '34plus', 'sinergix', 'agua purificada'].some(u => nm.includes(u)));
+    const nonCitrusIngs = primaryIngs.filter(nm => nm !== 'limones' && nm !== 'limon' && nm !== 'canela molida');
+    const chosen = nonCitrusIngs.length >= 1 ? nonCitrusIngs : primaryIngs;
+    chosen.forEach(nm => s.add('ing:' + nm));
     return s;
   };
   const fa = getFeats(courseA);
@@ -3127,7 +3128,9 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
         if (wLabelNormCheck.includes('semana 44') || weekPlan.heptagon_v17) {
           window._hgSeenLunchSideVegs = window._hgSeenLunchSideVegs || {};
           const sdVegs = _extractDishVegsAndFruits(meal.side || {}).vegs;
-          const primarySideVeg = sdVegs.length > 0 ? sdVegs[0] : '';
+          const primarySideVeg = (sdVegs.length >= 2 && weekPlan.heptagon_v17 && !isEgmS48Plus)
+            ? sdVegs.join('_')
+            : (sdVegs.length > 0 ? sdVegs[0] : '');
           if (!primarySideVeg) {
             violations.push(`[R4-SIDE] ${loc}: La guarnición de comida ('${(meal.side || {}).title || ''}') no contiene un vegetal principal reconocible.`);
           } else if (window._hgSeenLunchSideVegs[primarySideVeg]) {
@@ -3388,8 +3391,8 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
           if (isAuthorizedS47FriSatTasting) return;
           const pFmt = prevDna.split('|')[0];
           const jIntra = _computeFunctionalPrepJaccardSimilarityHardGate(cSide, prevSide);
-          if (cDna === prevDna || (cFmt === pFmt && cFmt !== 'infusion_tisana') || jIntra >= 0.45) {
-            violations.push(`[R10-DNA FUNCIONAL INTRA-SEMANA] ${cSlot} ('${cTitle}', ADN=<${cDna}>) repite formato/ADN o supera similitud Jaccard (${jIntra.toFixed(2)} >= 0.45) contra ${prevSlot} ('${prevTitle}').`);
+          if (cDna === prevDna || (cFmt === pFmt && cFmt !== 'tisana_infusion') || jIntra >= 0.45) {
+            violations.push(`[R10-DNA FUNCIONAL INTRA-SEMANA] ${cSlot} ('${cTitle}', ADN=[${cDna}]) repite formato/ADN o supera similitud Jaccard (${jIntra.toFixed(2)} >= 0.45) contra ${prevSlot} ('${prevTitle}').`);
           }
         });
         currFuncSeen.push([cSlot, cTitle, cDna, cSide]);
@@ -3407,8 +3410,8 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
                 const hFmt = hDna.split('|')[0];
                 const jHist = _computeFunctionalPrepJaccardSimilarityHardGate(cSide, hSide);
                 if (cDna === hDna) {
-                  violations.push(`[R10-DNA FUNCIONAL 4 SEMANAS] ${cSlot} ('${cTitle}', ADN=<${cDna}>) repite huella funcional contra ${hwTag} ${hdLabel} (${hmLabel}): '${hTitle}'.`);
-                } else if (cFmt === hFmt && !['infusion_tisana', 'gelatina_colageno', 'lassi_probiotico', 'horchata_vegetal', 'batido_smoothie'].includes(cFmt)) {
+                  violations.push(`[R10-DNA FUNCIONAL 4 SEMANAS] ${cSlot} ('${cTitle}', ADN=[${cDna}]) repite huella funcional contra ${hwTag} ${hdLabel} (${hmLabel}): '${hTitle}'.`);
+                } else if (cFmt === hFmt && !['tisana_infusion', 'gelatina', 'lassi', 'horchata', 'batido_smoothie'].includes(cFmt)) {
                   violations.push(`[R10-DNA FUNCIONAL 4 SEMANAS] ${cSlot} ('${cTitle}') repite formato/arquetipo '${cFmt}' contra ${hwTag} ${hdLabel} (${hmLabel}): '${hTitle}'.`);
                 } else if (jHist >= 0.45) {
                   violations.push(`[R10-DNA FUNCIONAL 4 SEMANAS] ${cSlot} ('${cTitle}') presenta similitud Jaccard=${jHist.toFixed(2)} (>= 0.45) contra ${hwTag} ${hdLabel} (${hmLabel}): '${hTitle}'.`);
@@ -3478,17 +3481,79 @@ function buildWeekPlanForNumber(targetWeekNum, prevWeekPlanOverride) {
   if (nextWeekNum === 47 && !hasFeedbackPenalty && typeof window !== 'undefined' && window.CANONICAL_WEEK_47_PLAN) {
     return JSON.parse(JSON.stringify(window.CANONICAL_WEEK_47_PLAN));
   }
-  if (nextWeekNum >= 48 && !hasFeedbackPenalty && typeof window !== 'undefined' && window.CANONICAL_FUTURE_WEEKS && window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum)]) {
-    const prebuiltWeek = JSON.parse(JSON.stringify(window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum)]));
-    const prevRef = prevWeekPlanOverride || (() => {
-      const pk = Object.keys(datasets).find(k => k.startsWith(`Semana ${nextWeekNum - 1} (`));
-      return pk ? datasets[pk] : null;
-    })();
-    const preAudit = auditWeekPlanClientHardGate(prebuiltWeek, prevRef);
-    if (!preAudit.passed) {
-      throw new Error('[HARD-GATE CLIENT AUDITOR ABORT] ' + preAudit.violations.slice(0, 3).join(' | '));
+  if (nextWeekNum >= 48 && !hasFeedbackPenalty && typeof window !== 'undefined' && window.CANONICAL_FUTURE_WEEKS) {
+    const templateKey = window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum)]
+      ? String(nextWeekNum)
+      : (nextWeekNum >= 53 ? String(53 + ((nextWeekNum - 53) % 4)) : null);
+    if (templateKey && window.CANONICAL_FUTURE_WEEKS[templateKey]) {
+      const prebuiltWeek = JSON.parse(JSON.stringify(window.CANONICAL_FUTURE_WEEKS[templateKey]));
+      if (String(nextWeekNum) !== templateKey) {
+        prebuiltWeek.week_name = `Semana ${nextWeekNum}`;
+        prebuiltWeek.week_label = weekTitle;
+        prebuiltWeek.week_start = weekIsoStart;
+        prebuiltWeek.date_range = dateRangeStr;
+        const srcSuffixRe = new RegExp(`_s${templateKey}\\b`, 'gi');
+        (prebuiltWeek.days || []).forEach((dObj, i) => {
+          const curDate = new Date(2026, 9, 11 + offsetDays + i);
+          const dName = DAYS_NAMES[curDate.getDay()];
+          const dNum = pad2(curDate.getDate());
+          const mShort = MONTHS_SHORT[curDate.getMonth()];
+          const isoDate = `${curDate.getFullYear()}-${pad2(curDate.getMonth() + 1)}-${dNum}`;
+          const dateStr = `${dNum} ${mShort}`;
+          dObj.day = dName;
+          dObj.day_num = dNum;
+          dObj.date_str = dateStr;
+          dObj.iso_date = isoDate;
+          dObj.full_date_title = `Menú Completo para el ${dName} ${dateStr}`;
+          (dObj.meals || []).forEach(mObj => {
+            ['starter', 'main', 'side'].forEach(rk => {
+              if (mObj[rk] && typeof mObj[rk] === 'object') {
+                if (typeof mObj[rk].technique === 'string') mObj[rk].technique = mObj[rk].technique.replace(srcSuffixRe, `_s${nextWeekNum}`);
+                if (typeof mObj[rk].archetype === 'string') mObj[rk].archetype = mObj[rk].archetype.replace(srcSuffixRe, `_s${nextWeekNum}`);
+              }
+            });
+          });
+        });
+      }
+      prebuiltWeek.diners_count = (typeof activeDiners !== 'undefined' ? parseInt(activeDiners, 10) || 6 : 6);
+      // Sanitización dinámica ante insumos eliminados o en cuarentena por el usuario en UI móvil
+      const dynBlocked = new Set((typeof deletedPantryItems !== 'undefined' && Array.isArray(deletedPantryItems) ? deletedPantryItems : []).map(_normTextHardGate));
+      if (window.PANTRY_STOCK_INVENTORY && typeof window.PANTRY_STOCK_INVENTORY === 'object') {
+        Object.values(window.PANTRY_STOCK_INVENTORY).forEach(pObj => {
+          if (pObj && pObj.status === 'prohibited' && pObj.name) dynBlocked.add(_normTextHardGate(pObj.name));
+        });
+      }
+      if (dynBlocked.size > 0) {
+        (prebuiltWeek.days || []).forEach(dObj => {
+          (dObj.meals || []).forEach(mObj => {
+            ['starter', 'main', 'side'].forEach(rk => {
+              const dish = mObj[rk];
+              if (!dish || !Array.isArray(dish.ingredients)) return;
+              dish.ingredients.forEach(ing => {
+                const inm = _normTextHardGate(ing.name || '');
+                if (dynBlocked.has(inm)) {
+                  const catN = _normTextHardGate(ing.category || '');
+                  if (catN.includes('proteina') || catN.includes('carne')) ing.name = 'Pechuga de pavo';
+                  else if (catN.includes('lacteo') || catN.includes('queso')) ing.name = 'Queso cottage';
+                  else if (catN.includes('fruta')) ing.name = 'Fresas';
+                  else if (catN.includes('hortaliza') || catN.includes('verdura')) ing.name = 'Calabacitas';
+                  else { ing.name = 'Sal de mar'; ing.amount = 6; ing.unit = 'g'; }
+                }
+              });
+            });
+          });
+        });
+      }
+      const prevRef = prevWeekPlanOverride || (() => {
+        const pk = Object.keys(datasets).find(k => k.startsWith(`Semana ${nextWeekNum - 1} (`));
+        return pk ? datasets[pk] : (window.CANONICAL_FUTURE_WEEKS[String(nextWeekNum - 1)] || null);
+      })();
+      const preAudit = auditWeekPlanClientHardGate(prebuiltWeek, prevRef);
+      if (!preAudit.passed) {
+        throw new Error('[HARD-GATE CLIENT AUDITOR ABORT] ' + preAudit.violations.slice(0, 3).join(' | '));
+      }
+      return prebuiltWeek;
     }
-    return prebuiltWeek;
   }
 
   // Rotación Disjunta de Ciclos para N >= 45: Semanas impares (45, 47...) usan el Heptágono Culinario V17.0 Ciclo A/C y Semanas pares (46, 48...) usan Ciclo B (S46)

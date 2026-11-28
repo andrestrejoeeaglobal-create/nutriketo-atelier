@@ -2561,7 +2561,11 @@ def audit_week_plan(
                     # [R4-SIDE] Diversidad estricta de las 7 guarniciones de Comida (7/7 vegetales principales distintos)
                     w_lbl_check = _strip_accents(week_data.get("week_name") or week_data.get("week_label") or "")
                     if "semana 44" in w_lbl_check or bool(week_data.get("heptagon_v17")):
-                        primary_side_veg = "_".join(sd_vegs) if (len(sd_vegs) >= 2 and bool(week_data.get("heptagon_v17"))) else (sd_vegs[0] if sd_vegs else "")
+                        primary_side_veg = (
+                            "_".join(sd_vegs)
+                            if (len(sd_vegs) >= 2 and bool(week_data.get("heptagon_v17")) and not is_egm_s48_plus)
+                            else (sd_vegs[0] if sd_vegs else "")
+                        )
                         if not primary_side_veg:
                             violations.append(
                                 f"[R4-SIDE] {loc_label}: La guarnición de comida ('{side.get('title')}') no contiene un vegetal principal reconocible."
@@ -2946,6 +2950,11 @@ def audit_week_plan(
                             for prev_loc_f, prev_course_intra in seen_func_courses_intra:
                                 if is_authorized_s47_fri_sat_tasting and _strip_accents(prev_loc_f) == "viernes desayuno":
                                     continue
+                                prev_dna_intra = compute_functional_prep_dna(prev_course_intra)
+                                if is_egm_s48_plus and f_dna_c[0] == prev_dna_intra[0] and f_dna_c[0] != "tisana_infusion":
+                                    violations.append(
+                                        f"[R10-DNA] Formato Funcional Repetido Intra-Semana ('{f_dna_c[0]}') en {loc_f} ('{c_side.get('title')}') contra {prev_loc_f} ('{prev_course_intra.get('title')}')."
+                                    )
                                 jac_intra = compute_functional_prep_jaccard_similarity(c_side, prev_course_intra)
                                 if jac_intra >= 0.45:
                                     violations.append(
