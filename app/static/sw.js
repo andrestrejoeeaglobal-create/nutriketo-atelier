@@ -1,5 +1,5 @@
 // NutriKeto Atelier Service Worker - Governance Rule RULE-2026-CROSS-DEVICE-MIRROR-001
-const CACHE_NAME = 'nutriketo-v36-6-rev30-s49-active-synced';
+const CACHE_NAME = 'nutriketo-v36-6-rev33-s49-surgical-seq297010';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -7,30 +7,25 @@ const ASSETS_TO_CACHE = [
 ];
 
 self.addEventListener('install', (event) => {
-  console.log('[ServiceWorker] Install event triggered - Version:', CACHE_NAME);
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[ServiceWorker] Caching core static assets');
-      return cache.addAll(ASSETS_TO_CACHE);
+      return cache.addAll(ASSETS_TO_CACHE).catch(() => {});
     })
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('[ServiceWorker] Activate event triggered - Purging legacy caches');
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
-            console.log('[ServiceWorker] Deleting legacy cache key:', key);
             return caches.delete(key);
           }
         })
       );
     }).then(() => {
-      console.log('[ServiceWorker] Claiming active clients');
       return self.clients.claim();
     })
   );
@@ -42,23 +37,38 @@ self.addEventListener('fetch', (event) => {
   const reqUrl = event.request.url || '';
   if (!reqUrl.startsWith('http://') && !reqUrl.startsWith('https://')) return;
 
-  // Network-First with Fallback to Cache
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(reqUrl);
+  } catch (_) {
+    return;
+  }
+  if (parsedUrl.origin !== self.location.origin) return;
+  if (parsedUrl.pathname.startsWith('/api/')) return;
+
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache).catch((err) => {
-              console.warn('[ServiceWorker] Cache put ignored for:', reqUrl, err);
-            });
+            cache.put(event.request, responseToCache).catch(() => {});
           });
         }
         return networkResponse;
       })
-      .catch(() => {
-        console.warn('[ServiceWorker] Network failed, falling back to cache for:', reqUrl);
-        return caches.match(event.request);
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') {
+          const fallbackDoc = (await caches.match('./index.html')) || (await caches.match('./'));
+          if (fallbackDoc) return fallbackDoc;
+          return new Response('Offline', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          });
+        }
+        return new Response('', { status: 204, statusText: 'Offline Fallback' });
       })
   );
 });

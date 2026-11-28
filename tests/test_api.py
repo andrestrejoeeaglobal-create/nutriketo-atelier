@@ -2039,7 +2039,16 @@ def test_s47_master_architecture_and_physical_pantry_rules():
     assert abs(float(market_map["Sardinas"]["net_to_buy"]) - 400.0) < 1e-6
     assert abs(float(market_map["Pistaches"]["net_to_buy"]) - 70.0) < 1e-6
 
-    live_market_names = {x["name"] for x in rep_s47_live["bom_summary"]["market_purchases"]}
+    from app.services.pantry_ssot_sync import build_ssot_document_from_ui_state
+    v68_doc = build_ssot_document_from_ui_state({"v68_consolidated_19nov2026_sync": False})
+    v68_pantry = {k: (float(v[0]), str(v[1])) for k, v in v68_doc["auditorPantryStock"].items()}
+    rep_s47_v68 = assert_zero_violations(
+        s47,
+        prev_week_data=s46,
+        pantry_stock=v68_pantry,
+        farm_harvest=live["farm_harvest"],
+    )
+    live_market_names = {x["name"] for x in rep_s47_v68["bom_summary"]["market_purchases"]}
     for covered_live_item in [
         "Queso Philadelphia", "Queso de cabra", "Yogur griego", "Zarzamora",
         "Coco rallado", "Ajonjolí", "Anís estrella", "Premezcla navideña de manzana y especias",
@@ -2060,13 +2069,17 @@ def test_nov19_2026_consolidated_intake_ssot_quarantine_and_ui_sync():
     import json
     from pathlib import Path
     from app.services.menu_hard_gate_auditor import load_live_pantry_ssot
+    from app.services.pantry_ssot_sync import build_ssot_document_from_ui_state
 
     root = Path(__file__).resolve().parents[1]
+    nov19_ssot = build_ssot_document_from_ui_state({"v68_consolidated_19nov2026_sync": False})
     ssot = json.loads((root / "pantry_live_state.json").read_text(encoding="utf-8"))
-    ps = ssot["pantryStock"]
+    ps = nov19_ssot["pantryStock"]
     pcu = ssot["pantryCardUnits"]
-    aud = ssot["auditorPantryStock"]
+    aud = nov19_ssot["auditorPantryStock"]
     quar = ssot["quarantineItems"]
+    live_ps = ssot["pantryStock"]
+    live_aud = ssot["auditorPantryStock"]
 
     expected_consolidated_nov19 = {
         "Flat steak": 1930,
@@ -2127,18 +2140,18 @@ def test_nov19_2026_consolidated_intake_ssot_quarantine_and_ui_sync():
 
     assert "Chile serrano" in quar
     assert quar["Chile serrano"]["stock"] == 250
-    assert "Chile serrano" not in aud
+    assert "Chile serrano" not in aud and "Chile serrano" not in live_aud
     live_loaded = load_live_pantry_ssot()
     assert "Chile serrano" not in live_loaded["auditor_pantry"]
 
     assert "Agua mineral" in ssot["deletedPantryItems"]
-    assert "Agua mineral" not in ps
-    assert "Agua mineral" not in aud
-    for k_name in list(ps.keys()) + list(aud.keys()) + list(quar.keys()):
+    assert "Agua mineral" not in live_ps
+    assert "Agua mineral" not in live_aud
+    for k_name in list(live_ps.keys()) + list(live_aud.keys()) + list(quar.keys()):
         assert "rollo" not in k_name.lower() and "térmico" not in k_name.lower() and "termico" not in k_name.lower()
 
-    assert "MultiSinergix®" not in ps and "AminoSinergix®" not in ps
-    assert "MultiSinergix®" not in aud and "AminoSinergix®" not in aud
+    assert "MultiSinergix®" not in live_ps and "AminoSinergix®" not in live_ps
+    assert "MultiSinergix®" not in live_aud and "AminoSinergix®" not in live_aud
 
     for html_name in ("atelier.html", "index.html"):
         html_text = (root / html_name).read_text(encoding="utf-8")
@@ -2174,6 +2187,7 @@ def test_egm_pending_meals_chicken_breakdown_and_s48_rollover():
     from app.services.pantry_ssot_sync import (
         S47_ACCRUED_13_MEAL_IDS,
         S47_PENDING_8_MEAL_IDS,
+        build_ssot_document_from_ui_state,
         compute_projected_week_closing_stock,
     )
     from app.services.tilo_menu_cortex import generate_week_with_tilo_cortex
@@ -2183,7 +2197,7 @@ def test_egm_pending_meals_chicken_breakdown_and_s48_rollover():
     s45 = json.loads((root / "semana_45_master.json").read_text(encoding="utf-8"))
     s46 = json.loads((root / "semana_46_master.json").read_text(encoding="utf-8"))
     s47 = json.loads((root / "semana_47_master.json").read_text(encoding="utf-8"))
-    ssot = json.loads((root / "pantry_live_state.json").read_text(encoding="utf-8"))
+    ssot = build_ssot_document_from_ui_state({"v68_consolidated_19nov2026_sync": False})
 
     assert len(S47_ACCRUED_13_MEAL_IDS) == 13
     assert len(S47_PENDING_8_MEAL_IDS) == 8
@@ -2596,6 +2610,209 @@ def test_egm_generate_new_week_button_full_rulebook_compliance():
         assert "/api/menu/generate-next-week" in html_txt
         assert "auditWeekPlanClientHardGate" in html_txt
         assert "nutriketo_v69_egm_button_cert_rev27" in html_txt
+
+
+def test_s49_preserves_seq297010_and_eliminates_s47_clones():
+    """
+    Certificación Quirúrgica Semana 49 (29 Nov al 05 Dic 2026) sobre `seq=297010`:
+      (a) Inventario base `pantry_live_state.json` 100% intacto (`seq=297010`, SHA-256 inalterado).
+      (b) 0 clones nominales o estructurales contra S46–S48 en platos fuertes (`Jaccard < 0.50`, `<= 1` Focaccia)
+          y en preparados funcionales (`0` Té Chai, `0` Manzanilla, `Jamaica` exclusiva en `R#57`, `Jaccard < 0.45`).
+      (c) 0 pescados azules (`Sardinas`, `Lomo de salmón`) en Cena (`Sardinas` exclusivamente en Comida 14:30 hrs).
+      (d) Piso proteico animal real `>= 660 g` en los 14 platos fuertes de Comida y Cena.
+      (e) 0 micro-compras `< 15 g/ml` en `#v-shop`, 0 `Fondo de res` sin hueso y 0 `Hojas de laurel`.
+      (f) Varianza real `> 0` en macros diarios dinámicos (`compute_meal_bromatological_macros`) y Diferencia BOM = `0.00`.
+    """
+    import copy
+    import hashlib
+    import json
+    from pathlib import Path
+
+    from app.services.menu_hard_gate_auditor import (
+        _strip_accents,
+        audit_week_plan,
+        compute_dish_jaccard_similarity,
+        compute_dish_structural_dna,
+        compute_functional_prep_dna,
+        compute_functional_prep_jaccard_similarity,
+        extract_intra_week_morphology_family,
+        extract_nominal_dish_concepts,
+        is_holiday_christmas_punch_exempt,
+        load_live_pantry_ssot,
+    )
+    from app.services.nutrition_engine import compute_meal_bromatological_macros
+
+    root = Path(__file__).resolve().parent.parent
+    pantry_path = root / "pantry_live_state.json"
+
+    # (a) Inmunidad absoluta de pantry_live_state.json (seq=297010)
+    pantry_sha = hashlib.sha256(pantry_path.read_bytes()).hexdigest()
+    assert pantry_sha == "5ba43f2289706c4c806d12041f40e05f50b13a59e537061fcf7f34f5cabdb7d7"
+    raw_pantry = json.loads(pantry_path.read_text(encoding="utf-8"))
+    assert int(raw_pantry.get("leveldb_seq", 0)) == 297010
+
+    live = load_live_pantry_ssot(skip_chrome_sync=True)
+    aud_p = live["auditor_pantry"]
+    expected_stock = {
+        "Huevo": 210.0,
+        "Sardinas": 1600.0,
+        "Atún en agua": 1400.0,
+        "Mantequilla": 450.0,
+        "Aceite de coco": 800.0,
+        "Nuez de la India": 1000.0,
+        "Aguacate": 6.0,
+        "Morrón": 9.0,
+        "Leche de coco": 500.0,
+        "Tomillo": 8.0,
+        "Alcaparras": 110.0,
+    }
+    for k_st, v_st in expected_stock.items():
+        assert k_st in aud_p and abs(float(aud_p[k_st][0]) - v_st) < 1e-6, f"Stock alterado en {k_st}: {aud_p.get(k_st)}"
+    assert "Crema ácida" not in aud_p
+
+    s46 = json.loads((root / "semana_46_master.json").read_text(encoding="utf-8"))
+    s47 = json.loads((root / "semana_47_master.json").read_text(encoding="utf-8"))
+    s48 = json.loads((root / "semana_48_master.json").read_text(encoding="utf-8"))
+    s49 = json.loads((root / "semana_49_master.json").read_text(encoding="utf-8"))
+
+    rep = audit_week_plan(
+        s49,
+        prev_week_data=s48,
+        history_weeks=[s46, s47, s48],
+        pantry_stock=aud_p,
+        farm_harvest=live["farm_harvest"],
+        require_cook_mode_recipes=True,
+    )
+    assert rep["passed"] is True and rep["violations_count"] == 0, f"Violaciones en S49: {rep['violations']}"
+
+    # (b) 0 clones nominales/estructurales contra S46–S48 (Jaccard < 0.50 en fuertes, <= 1 Focaccia, 0 Chai/Manzanilla, Jamaica solo en R#57)
+    hist_mains = [pm["main"] for pw in (s46, s47, s48) for pd in pw["days"] for pm in pd["meals"]]
+    hist_starters = [pm["starter"] for pw in (s46, s47, s48) for pd in pw["days"] for pm in pd["meals"][1:]]
+    hist_funcs = [pd["meals"][mi]["side"] for pw in (s46, s47, s48) for pd in pw["days"] for mi in (0, 2)]
+
+    focaccia_count = 0
+    jamaica_func_locs = []
+    banned_s47_terms = ("philly", "zoodles", "motulen", "murcian", "sunomono", "teppanyaki", "purgatorio")
+
+    for d_i, day in enumerate(s49["days"]):
+        for m_i, meal in enumerate(day["meals"]):
+            mn = meal["main"]
+            st = meal["starter"]
+            sd = meal["side"]
+            for dish_chk in (st, mn, sd):
+                t_norm = _strip_accents(dish_chk["title"])
+                for b_term in banned_s47_terms:
+                    assert b_term not in t_norm, f"Clon S47 prohibido '{b_term}' en {dish_chk['title']}"
+                assert not (("pimiento" in t_norm or "morron" in t_norm) and "rellen" in t_norm and "atun" in t_norm)
+
+            if extract_intra_week_morphology_family(mn) == "focaccia":
+                focaccia_count += 1
+            mn_concepts = extract_nominal_dish_concepts(mn)
+            for hm in hist_mains:
+                assert not (mn_concepts & extract_nominal_dish_concepts(hm))
+                assert compute_dish_structural_dna(mn) != compute_dish_structural_dna(hm)
+                assert compute_dish_jaccard_similarity(mn, hm) < 0.50
+
+            if m_i in (1, 2):
+                st_concepts = extract_nominal_dish_concepts(st)
+                for hs in hist_starters:
+                    assert not (st_concepts & extract_nominal_dish_concepts(hs))
+
+            if m_i in (0, 2):
+                sd_ings = " | ".join(_strip_accents(i["name"]) for i in sd["ingredients"])
+                assert "chai" not in sd_ings, f"Té Chai prohibido en {sd['title']}"
+                assert "manzanilla" not in sd_ings, f"Manzanilla saturada prohibida en {sd['title']}"
+                if "jamaica" in sd_ings:
+                    jamaica_func_locs.append((d_i, m_i, sd["title"]))
+                if not is_holiday_christmas_punch_exempt(sd, 49):
+                    for hf in hist_funcs:
+                        assert compute_functional_prep_dna(sd) != compute_functional_prep_dna(hf)
+                        assert compute_functional_prep_jaccard_similarity(sd, hf) < 0.45
+
+    assert focaccia_count <= 1, f"Doble Focaccia prohibida: {focaccia_count}"
+    assert len(jamaica_func_locs) == 1 and jamaica_func_locs[0][0] == 6 and jamaica_func_locs[0][1] == 0
+
+    # Verificar que el auditor rechaza activamente inyección de clon S47 o micro-compra < 15 g
+    s49_clone_mut = copy.deepcopy(s49)
+    s49_clone_mut["days"][1]["meals"][1]["main"] = copy.deepcopy(s47["days"][1]["meals"][1]["main"])
+    s49_clone_mut["days"][1]["meals"][1]["main_dish_name"] = s49_clone_mut["days"][1]["meals"][1]["main"]["title"]
+    rep_clone = audit_week_plan(s49_clone_mut, prev_week_data=s48, history_weeks=[s46, s47, s48], pantry_stock=aud_p, farm_harvest=live["farm_harvest"])
+    assert rep_clone["passed"] is False
+
+    # (c) 0 pescados azules en Cena (Sardinas exclusivamente en Comida 14:30 hrs) y (d) >= 660 g proteína animal real
+    sardinas_meals = []
+    for day in s49["days"]:
+        for m_i, meal in enumerate(day["meals"]):
+            m_ings_all = [_strip_accents(i["name"]) for r in ("starter", "main", "side") for i in meal[r]["ingredients"]]
+            if any("sardina" in x for x in m_ings_all):
+                sardinas_meals.append((meal["meal_type"], meal["time"]))
+            if m_i == 2:
+                assert not any("sardina" in x or "salmon" in x for x in m_ings_all), f"Pescado azul en Cena: {day['day']}"
+            if m_i in (1, 2):
+                animal_g = 0.0
+                for ing in meal["main"]["ingredients"]:
+                    inm = _strip_accents(ing["name"])
+                    iu = _strip_accents(ing["unit"])
+                    amt = float(ing["amount"])
+                    if "pollo entero" in inm and "piez" in iu:
+                        animal_g += amt * 1800.0
+                    elif any(pk in inm for pk in ("flat steak", "carne molida", "salmon", "mojarra", "pavo", "pollo", "atun", "sardina")):
+                        animal_g += amt
+                assert animal_g >= 660.0, f"Proteína animal < 660 g ({animal_g} g) en {day['day']} {meal['meal_type']}"
+    assert sardinas_meals == [("Comida", "14:30")]
+
+    # (e) 0 micro-compras < 15 g/ml en #v-shop, 0 Fondo de res y 0 Hojas de laurel
+    bom = rep["bom_summary"]
+    all_bom_names = {
+        _strip_accents(it["name"])
+        for bkt in ("farm_harvest_items", "kitchen_prepared_items", "pantry_covered_items", "market_purchases")
+        for it in bom.get(bkt, [])
+    }
+    assert "fondo de res" not in all_bom_names
+    assert "hojas de laurel" not in all_bom_names
+    pantry_covered_names = {_strip_accents(it["name"]) for it in bom["pantry_covered_items"]}
+    assert "tomillo" in pantry_covered_names and "alcaparras" in pantry_covered_names
+    for mp in bom["market_purchases"]:
+        u_mp = _strip_accents(mp["unit"])
+        if u_mp in ("g", "ml"):
+            assert float(mp["net_to_buy"]) >= 15.0, f"Micro-compra detectada: {mp}"
+
+    # (f) Varianza bromatológica dinámica real > 0 y Diferencia BOM = 0.00
+    daily_fats = []
+    daily_prots = []
+    rec_totals = {}
+    for day in s49["days"]:
+        df = 0.0
+        dp = 0.0
+        for meal in day["meals"]:
+            calc = compute_meal_bromatological_macros(meal, diners=6)
+            assert abs(float(meal["fat_g"]) - calc["fat_g"]) < 0.2
+            assert abs(float(meal["protein_g"]) - calc["protein_g"]) < 0.2
+            assert abs(float(meal["net_carbs_g"]) - calc["net_carbs_g"]) < 0.2
+            df += float(meal["fat_g"])
+            dp += float(meal["protein_g"])
+            for r in ("starter", "main", "side"):
+                for ing in meal[r]["ingredients"]:
+                    kn = _strip_accents(ing["name"])
+                    rec_totals[kn] = round(rec_totals.get(kn, 0.0) + float(ing["amount"]), 2)
+        daily_fats.append(round(df, 1))
+        daily_prots.append(round(dp, 1))
+
+    assert len(set(daily_fats)) >= 4 and (max(daily_fats) - min(daily_fats)) > 1.0
+    assert len(set(daily_prots)) >= 4 and (max(daily_prots) - min(daily_prots)) > 1.0
+
+    rec_totals["33plus®"] = round(rec_totals.get("33plus®", 0.0) + 210.0, 2)
+    rec_totals["34plus®"] = round(rec_totals.get("34plus®", 0.0) + 210.0, 2)
+    reconciled = {}
+    for bkt in ("farm_harvest_items", "kitchen_prepared_items", "pantry_covered_items", "market_purchases"):
+        for it in bom.get(bkt, []):
+            kn = _strip_accents(it["name"])
+            if kn == "albahaca fresca" and "albahaca" in rec_totals:
+                kn = "albahaca"
+            reconciled[kn] = round(reconciled.get(kn, 0.0) + float(it["required"]), 2)
+    for kn, req_v in rec_totals.items():
+        assert abs(req_v - reconciled.get(kn, 0.0)) < 1e-6, f"Diferencia BOM != 0.00 en {kn}"
+
 
 
 

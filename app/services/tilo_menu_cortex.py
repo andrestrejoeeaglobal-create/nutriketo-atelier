@@ -10456,7 +10456,33 @@ def _enforce_egm_v18_future_week_compliance(
                 "Aliñar en frío con el vinagre de vino tinto, el aceite de oliva extra virgen y sal de mar.",
             ],
         )
-        days_list[6]["meals"][1]["starter_name"] = days_list[6]["meals"][1]["starter"]["title"]
+        # Sábado Cena (S51+): Reemplazar Sardinas nocturnas por Lomo de Atún en Agua (720 g) para cumplir regla circadiana [R6] (0 pescado azul en Cena)
+        days_list[6]["meals"][2]["main"] = _course(
+            title="Cazuela Siciliana de la Trattoria al Sartén de Lomo de Atún en Agua con Jitomate Asado, Aceitunas Manzanilla, Alcaparras y Queso Mozzarella",
+            technique=f"sicilian_trattoria_tuna_olive_caper_skillet_s{tw}",
+            note="Escuela 7 (Mare Nostrum): 720 g de lomo de atún en agua de digestión nocturna ligera al sartén con jitomate asado, aceitunas manzanilla, alcaparras y queso mozzarella (0% pescado azul en Cena [R6]).",
+            thermo="Salteado suave a 165°C y fundido tapado por 4 minutos.",
+            flavor="Mediterráneo siciliano de jitomate, aceitunas manzanilla, alcaparras y mozzarella.",
+            texture="Lomo firme y jugoso con cubierta fundente.",
+            ccp="720 g reales de Atún en agua (>= 660 g) y 0% pescado azul nocturno ([R6]).",
+            archetype=f"heptagon_s{tw}_atun_siciliana_aceitunas_trattoria",
+            ingredients=[
+                _ing("Atún en agua", 720, "g", CAT_PROT),
+                _ing("Queso mozzarella", 150, "g", CAT_DAIRY),
+                _ing("Jitomate", 2, "piezas", CAT_VEG),
+                _ing("Aceitunas manzanilla", 60, "g", CAT_SPICE),
+                _ing("Alcaparras", 36, "g", CAT_SPICE),
+                _ing("Aceite de coco", 30, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Sofreír el ajo y el jitomate troceado en el aceite de coco neutro con las aceitunas manzanilla, las alcaparras y sal de mar.",
+                "Incorporar el atún en agua drenado, cubrir con el queso mozzarella rallado y tapar 4 minutos a fuego suave.",
+            ],
+        )
+        days_list[6]["meals"][2]["main_dish_name"] = days_list[6]["meals"][2]["main"]["title"]
+        days_list[6]["meals"][2]["dish_name"] = days_list[6]["meals"][2]["main"]["title"]
 
     def _replace_word_ci(text: str, pattern: str, repl: str) -> str:
         return _re.sub(pattern, repl, text, flags=_re.IGNORECASE)
@@ -10511,9 +10537,15 @@ def _enforce_egm_v18_future_week_compliance(
             for r_key, name_key in [("starter", "starter_name"), ("main", "main_dish_name"), ("side", "side_dish_name")]:
                 dish = meal.get(r_key) or {}
                 ings = dish.get("ingredients", [])
-                # Reemplazar Queso doble crema fantasma por Queso mozzarella y curar cuarentena/eliminados dinámicos
+                # Reemplazar Queso doble crema fantasma y Fondo de res sin hueso; curar cuarentena/eliminados dinámicos
                 for ing in ings:
                     inm = _strip_accents(ing.get("name", ""))
+                    if "fondo de res" in inm and tw >= 49:
+                        ing["name"] = "Fondo claro de pollo"
+                        dish["title"] = _replace_word_ci(dish.get("title", ""), r"fondo\s+de\s+res(?:\s+casero)?", "Fondo Claro de Pollo")
+                        dish["note"] = _replace_word_ci(dish.get("note", ""), r"fondo\s+de\s+res(?:\s+casero)?", "fondo claro de pollo")
+                        dish["steps"] = [_replace_word_ci(s, r"fondo\s+de\s+res(?:\s+casero)?", "fondo claro de pollo") for s in dish.get("steps", [])]
+                        inm = "fondo claro de pollo"
                     if "doble crema" in inm:
                         ing["name"] = "Queso mozzarella"
                         dish["title"] = _replace_word_ci(dish.get("title", ""), r"queso\s+doble\s+crema", "Queso Mozzarella")
@@ -10585,27 +10617,36 @@ def _enforce_egm_v18_future_week_compliance(
 
                 # [R5/R12] Piso proteico >= 660 g en fuertes de Comida/Cena
                 if r_key == "main" and m_idx in (1, 2):
-                    prot_ings = []
-                    tot_p = 0.0
+                    animal_ings = []
+                    dairy_ings = []
+                    tot_animal = 0.0
+                    tot_dairy = 0.0
                     for i in dish.get("ingredients", []):
                         inm = _strip_accents(i.get("name", ""))
                         iu = _strip_accents(i.get("unit", "g"))
                         amt = float(i.get("amount", 0.0) or 0.0)
                         if "pollo entero" in inm and "piez" in iu:
-                            tot_p += amt * 1800.0
+                            tot_animal += amt * 1800.0
                         elif any(
                             pk in inm
                             for pk in (
                                 "flat steak", "carne molida", "salmon", "mojarra", "pavo",
-                                "pollo", "atun", "sardina", "queso cottage", "queso mozzarella",
-                                "queso manchego", "queso ricotta",
+                                "pollo", "atun", "sardina",
                             )
                         ):
-                            tot_p += amt
-                            prot_ings.append(i)
-                    if tot_p < 660.0 and prot_ings:
-                        deficit = 720.0 - tot_p
-                        primary_p = max(prot_ings, key=lambda x: float(x.get("amount", 0.0) or 0.0))
+                            tot_animal += amt
+                            animal_ings.append(i)
+                        elif any(
+                            dk in inm
+                            for dk in ("queso cottage", "queso mozzarella", "queso manchego", "queso ricotta")
+                        ):
+                            tot_dairy += amt
+                            dairy_ings.append(i)
+                    eff_tot_p = tot_animal if (tw >= 49 and tot_animal > 0) else (tot_animal + tot_dairy)
+                    cand_ings = animal_ings if (tw >= 49 and animal_ings) else (animal_ings + dairy_ings)
+                    if eff_tot_p < 660.0 and cand_ings:
+                        deficit = 720.0 - eff_tot_p
+                        primary_p = max(cand_ings, key=lambda x: float(x.get("amount", 0.0) or 0.0))
                         primary_p["amount"] = int(round(float(primary_p["amount"]) + deficit))
                         primary_p["per_guest"] = round(float(primary_p["amount"]) / 6.0, 4)
 
@@ -10657,13 +10698,1601 @@ def _enforce_egm_v18_future_week_compliance(
                     if r_key == "main":
                         meal["dish_name"] = d_obj["title"]
 
-        # 6. [R11-EGM] Adjuntar comandas unificadas para 👩‍🍳 Modo Cocinero
+        # 6. [R11-EGM] Adjuntar comandas unificadas para 👩‍🍳 Modo Cocinero y macros bromatológicos reales (Ciclo A S49+)
         for meal in meals:
+            if tw >= 49 and cycle_id == "A":
+                from app.services.nutrition_engine import compute_meal_bromatological_macros
+                macros_real = compute_meal_bromatological_macros(meal, diners=6)
+                meal["fat_g"] = macros_real["fat_g"]
+                meal["protein_g"] = macros_real["protein_g"]
+                meal["net_carbs_g"] = macros_real["net_carbs_g"]
+                meal["fiber_g"] = macros_real["fiber_g"]
             meal["starter_recipe"] = build_cook_mode_typed_recipe(meal.get("starter"))
             meal["main_recipe"] = build_cook_mode_typed_recipe(meal.get("main"))
             meal["side_recipe"] = build_cook_mode_typed_recipe(meal.get("side"))
 
     return days_list
+
+
+def _build_heptagon_cycle_a_s49_surgical_days(
+    day_entries: List[Dict[str, Any]],
+    target_week: int = 49,
+) -> List[Dict[str, Any]]:
+    """
+    Arquitectura Quirúrgica Certificada para Semana 49 (29 Nov al 05 Dic 2026) y Ciclo A futuro (S53+):
+      1. Preserva 100% intacto `pantry_live_state.json` (`seq=297010`): 0 `Fondo de res`, 0 `Hojas de laurel`,
+         `Tomillo <= 8 g`, `Alcaparras <= 110 g`, `Hierbas finas <= 13 g`, `Pistaches <= 50 g`, `Leche de coco <= 500 ml`,
+         `Almendras fileteadas <= 100 g`, `Atún en agua = 1,400 g` (100% rotado a $0), `Sardinas = 800 g` ($0) y
+         0 micro-compras `< 15 g/ml` en `#v-shop`.
+      2. Reemplaza al 100% los platos clonados de S46–S48 (`Jaccard < 0.50` y 0 colisiones nominales) y elimina la doble Focaccia.
+      3. Reemplaza los 4 preparados funcionales infractores (`0` Té Chai, `0` Manzanilla, `Jamaica` exclusiva en `R#57` Ponche Navideño).
+      4. `Sardinas` exclusivamente en Comida (`14:30 hrs`), 7 Cenas ligeras (`0` pescado azul / `0` carne roja),
+         piso proteico animal real `>= 660 g/6p` en los 14 fuertes de Comida y Cena, topes diarios estrictos
+         (`Romero <= 1`, `Orégano <= 1`, `Cúrcuma <= 1`, `Cilantro <= 1`, `Limones <= 2`) y 0 ingredientes fantasma en `steps[]`.
+      5. Macros bromatológicos calculados dinámicamente por ingrediente real (`compute_meal_bromatological_macros`).
+    """
+    from app.services.nutrition_engine import compute_meal_bromatological_macros
+
+    tw = int(target_week)
+    schools_ordered = sorted(SEVEN_CULINARY_SCHOOLS.values(), key=lambda x: x["school_index"])
+
+    def _dyn_meal(m_type: str, t_str: str, st: Dict[str, Any], mn: Dict[str, Any], sd: Dict[str, Any]) -> Dict[str, Any]:
+        tmp = {"starter": st, "main": mn, "side": sd}
+        mac = compute_meal_bromatological_macros(tmp, diners=6)
+        m_obj = _meal(m_type, t_str, mac["fat_g"], mac["protein_g"], mac["net_carbs_g"], mac["fiber_g"], starter=st, main=mn, side=sd)
+        m_obj["starter_recipe"] = build_cook_mode_typed_recipe(st)
+        m_obj["main_recipe"] = build_cook_mode_typed_recipe(mn)
+        m_obj["side_recipe"] = build_cook_mode_typed_recipe(sd)
+        return m_obj
+
+    cottage_step = (
+        "🥣 Preparación del Queso Cottage (Textura Pasta Tipo Ricotta): Coloque el Queso cottage en un colador fino "
+        "durante 2 minutos para escurrir el exceso de suero líquido y después licúelo o procéselo durante 10 a 15 segundos; "
+        "obtendrá una pasta tersa y sin grumos para su platillo."
+    )
+
+    # =========================================================================
+    # DÍA 0 (DOMINGO 29 NOV) — 🇲🇽 ESCUELA 1: MEXICANO DE AUTOR (Nizú)
+    # Vegs: Des(nopales) | Com(ejotes) | Cen(lechuga, pepino, champinon, espinacas)
+    # Aromas: Des(albahaca, limones) | Com(cilantro, limones, oregano) | Cen(romero)
+    # =========================================================================
+    d0_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Espejo Nizú de Zarzamora a la Vainilla con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"nizu_vanilla_blackberry_nut_mirror_s{tw}",
+            note="Entrada matutina libre de lácteos ([R4.6]) con zarzamora perfumada a la vainilla, semillas y nueces mixtas, nuez de la India y nuez pecana de la granja.",
+            thermo="Servicio en frío a 6°C para preservar antocianinas.",
+            flavor="Zarzamora a la vainilla con semillas mixtas, nuez pecana y nuez de la India.",
+            texture="Bayas firmes con crocancia oleaginosa.",
+            ccp="Cero lácteos en la entrada frutal ([R4.6]) y cero ingredientes no declarados.",
+            ingredients=[
+                _ing("Zarzamora", 150, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+            ],
+            steps=[
+                "Disponga la zarzamora desinfectada en copas frías y perfúmela con el extracto de vainilla.",
+                "Corone con las semillas y nueces mixtas, la nuez de la India y la nuez pecana de la granja.",
+            ],
+        ),
+        mn=_course(
+            title="Huevos al Comal Estilo Nizú sobre Medallones de Calabacita Dorados en Mantequilla con Salsa Cremosa de Crema Ácida, Queso Manchego y Ajonjolí Tostado",
+            technique=f"nizu_comal_eggs_zucchini_sour_cream_manchego_s{tw}",
+            note="Escuela 1 (Mexicano de Autor): 18 huevos al comal sobre medallones de calabacita dorados en mantequilla, bañados en salsa cremosa de crema ácida, queso manchego y ajonjolí tostado.",
+            thermo="Dorado de calabacitas a 175°C y fusión suave de crema ácida y manchego a 78°C con huevos tiernos en mantequilla.",
+            flavor="Calabacitas a la mantequilla con riqueza láctea de crema ácida, queso manchego y ajonjolí tostado.",
+            texture="Yemas cremosas y claras tiernas bajo emulsión aterciopelada con toque de ajonjolí.",
+            ccp="Exactamente 3 huevos por comensal ([R5/R12]) y huella 100% inédita en ventana S46–S49 ([R10-DNA]).",
+            archetype=f"heptagon_s{tw}_huevo_comal_calabacita_ajonjoli_nizu",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Calabacitas", 240, "g", CAT_VEG),
+                _ing("Crema ácida", 150, "g", CAT_DAIRY),
+                _ing("Queso manchego", 120, "g", CAT_DAIRY),
+                _ing("Mantequilla", 54, "g", CAT_FAT),
+                _ing("Ajonjolí", 36, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Dore los medallones de calabacita en la mitad de la mantequilla con sal de mar y dispóngalos como base.",
+                "Caliente suavemente la crema ácida con el queso manchego rallado hasta integrar una salsa tersa.",
+                "Cocine los 18 huevos al comal con el resto de la mantequilla y pimienta negra, móntelos sobre las calabacitas, bañe con la salsa y espolvoree el ajonjolí tostado.",
+            ],
+        ),
+        sd=_course(
+            title="Néctar Prensado de Fresas, Albahaca y Limón Real (6°C) con 33Plus®",
+            technique=f"pressed_strawberry_basil_nectar_33plus_s{tw}",
+            serving_temp_c="6°C",
+            note="Preparado funcional matutino 1/7 en frío con fresas, hojas de albahaca, limón real y 33Plus®.",
+            thermo="Licuado en frío a 6°C (<= 55°C).",
+            flavor="Fresas con albahaca y limón real de la granja.",
+            texture="Néctar sedoso a 6°C.",
+            ccp="Integrar 33Plus® (30 g) a 6°C fuera de calor.",
+            ingredients=[
+                _ing("Fresas", 150, "g", CAT_FRUIT),
+                _ing("Albahaca", 12, "g", CAT_SPICE),
+                _ing("Limones", 36, "g", CAT_VEG),
+                _ing("Agua purificada", 780, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Licúe en frío las fresas con las hojas de albahaca, el jugo de limón real y el agua purificada helada.",
+                "Integre los 30 g de 33Plus® en pulso corto y sirva de inmediato a 6°C.",
+            ],
+        ),
+    )
+
+    d0_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Consomé Tatemado de Jitomate, Cebolla y Ajo en Fondo Claro de Pollo al Aceite de Coco",
+            technique=f"charred_tomato_garlic_chicken_consomme_s{tw}",
+            note="Consomé limpio sin lácteos ([R2]) elaborado con fondo claro de pollo casero, jitomate, cebolla y ajo tatemados en aceite de coco neutro.",
+            thermo="Asado de jitomate, cebolla y ajo e infusión a 90°C por 8 minutos.",
+            flavor="Notas tatemadas de jitomate y ajo en fondo claro de pollo.",
+            texture="Caldo diáfano y reconfortante.",
+            ccp="Cero lácteos ni aceite de oliva en cocción caliente ([R2]).",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Jitomate", 1, "piezas", CAT_VEG),
+                _ing("Cebolla", 1, "piezas", CAT_VEG),
+                _ing("Ajo", 9, "g", CAT_SPICE),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Tateme el jitomate, la cebolla y los dientes de ajo en el aceite de coco neutro.",
+                "Vierta el fondo claro de pollo con la sal de mar, hierva suavemente durante 8 minutos y sirva caliente.",
+            ],
+        ),
+        mn=_course(
+            title="Medallones de Pechuga de Pavo Asados al Comal Estilo Nizú en Mole Blanco de Nuez Pecana, Semillas Mixtas, Tomate, Cilantro y Aguacate Hass",
+            technique=f"nizu_pecan_seed_green_tomatillo_turkey_medallions_s{tw}",
+            note="Escuela 1 (Mexicano de Autor): 720 g de medallones de pechuga de pavo sellados en aceite de coco, bañados en mole terso de nuez pecana de la granja, semillas mixtas, tomate verde y cilantro con aguacate Hass.",
+            thermo="Sellado al comal a 175°C (centro a 74°C) y napado suave a 82°C.",
+            flavor="Mole mexicano de nuez pecana, semillas mixtas, tomate asado y cilantro con aguacate Hass.",
+            texture="Pavo jugoso cubierto por emulsión espesa de frutos secos.",
+            ccp="Piso proteico real de 720 g (>= 660 g) y única presencia diaria de aguacate ([R5]).",
+            archetype=f"heptagon_s{tw}_pavo_mole_pecana_tomate_nizu",
+            ingredients=[
+                _ing("Pechuga de pavo", 720, "g", CAT_PROT),
+                _ing("Nuez pecana", 90, "g", CAT_FAT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Tomate", 240, "g", CAT_VEG),
+                _ing("Aguacate", 1, "piezas", CAT_FAT),
+                _ing("Cilantro", 24, "g", CAT_VEG),
+                _ing("Aceite de coco", 48, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Selle los medallones de pechuga de pavo en la mitad del aceite de coco neutro con sal de mar hasta alcanzar 74°C internos.",
+                "Tueste ligeramente la nuez pecana y las semillas y nueces mixtas en el resto del aceite de coco y licúelas con el tomate cocido y el cilantro de la granja.",
+                "Bañe los medallones calientes con la salsa tersa y acompañe con láminas de aguacate Hass.",
+            ],
+        ),
+        sd=_course(
+            title="Ejotes Tiernos al Vapor Aliñados en Frío con Limón Real, Orégano y Aceite de Oliva Extra Virgen",
+            technique=f"steamed_green_beans_cold_evoo_oregano_s{tw}",
+            note="Primera guarnición vegetal única de Comida ([R4-SIDE] 1/7: ejotes), 0% lácteos y aceite de oliva aplicado estrictamente en frío ([R2]).",
+            thermo="Cocción al vapor a 96°C por 5 minutos y aliño fuera del fuego.",
+            flavor="Ejotes al dente con limón real, orégano y aceite de oliva extra virgen.",
+            texture="Crujientes y jugosos.",
+            ccp="Aplicar el aceite de oliva estrictamente fuera del fuego ([R2]).",
+            ingredients=[
+                _ing("Ejotes", 300, "g", CAT_VEG),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de oliva", 48, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Cueza los ejotes al vapor durante 5 minutos manteniendo su firmeza.",
+                "Retire del fuego y aliñe en frío con el jugo de limón real, el orégano, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+    )
+
+    d0_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Ensalada Nocturna de Lechuga Romana y Pepino en Rodajas Finas al Vinagre de Vino Tinto y Aceite de Oliva",
+            technique=f"romaine_cucumber_red_wine_vinaigrette_s{tw}",
+            note="Entrada ligera nocturna 0% lácteos ([R2]) de lechuga romana y pepino aliñada en frío con vinagre de vino tinto y aceite de oliva extra virgen.",
+            thermo="Emplatado en frío a 8°C.",
+            flavor="Lechuga romana y pepino con vinagreta de vino tinto y aceite de oliva.",
+            texture="Crujiente y ligera.",
+            ccp="Cero lácteos y aceite de oliva en crudo ([R2]).",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Pepino", 360, "g", CAT_VEG),
+                _ing("Vinagre de vino tinto", 18, "ml", CAT_SPICE),
+                _ing("Aceite de oliva", 48, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Trocee las hojas de lechuga romana y corte el pepino en rodajas finas.",
+                "Aderece en frío al momento de servir con el vinagre de vino tinto, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+        mn=_course(
+            title="Dobladitas Keto en Costra Dorada de Queso Manchego al Comal Rellenas de Pollo Entero Deshebrado, Champiñones al Ajo, Espinacas, Queso Cottage, Queso Mozzarella y Nuez Pecana",
+            technique=f"keto_manchego_dobladitas_whole_chicken_mushroom_s{tw}",
+            note="Escuela 1 (Mexicano de Autor): cocción del pollo entero (1 pieza ~1,800 g -> carne limpia deshebrada >= 900 g para las dobladitas + habilitación real del Fondo claro de pollo casero a $0 para la semana) con champiñones, espinacas, queso cottage, mozzarella y nuez pecana en costra de queso manchego.",
+            thermo="Cocción limpia del ave en agua purificada para obtener fondo claro casero y dorado de costra de manchego en comal a 175°C.",
+            flavor="Pollo deshebrado jugoso con champiñones al ajo, espinacas y quesos fundidos.",
+            texture="Exterior dorado crujiente de queso manchego e interior cremoso.",
+            ccp="1 pieza entera de Pollo entero (>= 660 g reales de ave) y reserva del fondo claro casero filtrado.",
+            archetype="dobladitas_ines_champinon",
+            ingredients=[
+                _ing("Pollo entero", 1, "piezas", CAT_PROT),
+                _ing("Champiñón", 250, "g", CAT_VEG),
+                _ing("Espinacas", 300, "g", CAT_VEG),
+                _ing("Queso cottage", 240, "g", CAT_DAIRY),
+                _ing("Queso manchego", 180, "g", CAT_DAIRY),
+                _ing("Queso mozzarella", 120, "g", CAT_DAIRY),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Aceite de coco", 42, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                cottage_step,
+                "Cueza el pollo entero en agua purificada, deshebre la totalidad de su carne noble (pechuga, muslos y piernas) y cuele el caldo limpio reservándolo como Fondo claro de pollo casero para la semana.",
+                "Saltee el pollo deshebrado con el ajo picado, los champiñones fileteados y las espinacas en el aceite de coco neutro con sal de mar y pimienta negra; integre la pasta tersa de queso cottage, el queso mozzarella y la nuez pecana picada.",
+                "Forme discos de queso manchego rallado sobre el comal caliente hasta dorar ligeramente, rellene con el guiso y doble en media luna.",
+            ],
+        ),
+        sd=_course(
+            title="Gelatina Nocturna Cristalina de Anís Estrella, Romero de la Granja y Vainilla (4°C) con 34Plus®",
+            technique=f"star_anise_rosemary_crystal_night_gelatin_34plus_s{tw}",
+            serving_temp_c="4°C",
+            note="Preparado funcional nocturno 1/7 (0% Teína, 0% Manzanilla) en gel de colágeno con anís estrella, romero de la granja y 34Plus®.",
+            thermo="Infusión previa, disolución de grenetina y templado bajo 40°C antes de integrar 34Plus®.",
+            flavor="Notas balsámicas suaves de anís estrella, romero y vainilla.",
+            texture="Gel cristalino firme a 4°C.",
+            ccp="Integrar 34Plus® (30 g) por debajo de 40°C y refrigerar a 4°C ([R8]).",
+            ingredients=[
+                _ing("Grenetina", 18, "g", CAT_SPICE),
+                _ing("Anís estrella", 3, "g", CAT_SPICE),
+                _ing("Romero", 4, "g", CAT_VEG),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+                _ing("Agua purificada", 840, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el anís estrella y el romero de la granja en una fracción caliente del agua purificada, cuele, disuelva la grenetina previamente hidratada y mezcle con el resto del agua fría y el extracto de vainilla.",
+                "Verifique temperatura inferior a 40°C, disuelva los 30 g de 34Plus® y refrigere en copas hasta cuajar a 4°C.",
+            ],
+        ),
+    )
+
+    # =========================================================================
+    # DÍA 1 (LUNES 30 NOV) — 🇺🇸 ESCUELA 2: BRUNCH & GRILL AMERICANO CLÁSICO
+    # Vegs: Des(espinacas) | Com(lechuga, brocoli) | Cen(calabacitas, champinon)
+    # Aromas: Com(limones, oregano)
+    # =========================================================================
+    d1_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Copa de Granadas de la Granja a la Vainilla con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"american_vanilla_pomegranate_pecan_cup_s{tw}",
+            note="Entrada matutina 0% lácteos ([R4.6]) de rubíes de granada de la granja a la vainilla con semillas mixtas, nuez de la India y nuez pecana.",
+            thermo="Servicio en frío a 6°C.",
+            flavor="Arilos de granada con vainilla y mezcla crujiente de nueces.",
+            texture="Jugoso y crocante.",
+            ccp="Cero lácteos en la entrada frutal ([R4.6]).",
+            ingredients=[
+                _ing("Granadas", 150, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+            ],
+            steps=[
+                "Desgrane las granadas de la granja y perfume los arilos con el extracto de vainilla en tazones fríos.",
+                "Añada las semillas y nueces mixtas, la nuez de la India y la nuez pecana de la granja.",
+            ],
+        ),
+        mn=_course(
+            title="Tortitas Americanas de Huevo y Queso Philadelphia a la Plancha sobre Espinacas Salteadas a la Mantequilla con Queso Parmesano y Nuez Pecana",
+            technique=f"american_griddle_philadelphia_egg_patties_spinach_s{tw}",
+            note="Escuela 2 (Brunch Americano): medallones esponjosos de 18 huevos batidos con queso Philadelphia dorados a la plancha sobre espinacas a la mantequilla, queso parmesano y nuez pecana tostada.",
+            thermo="Salteado previo de espinacas y cocción en plancha a 165°C.",
+            flavor="Mantequilla de pastoreo, espinacas al ajo, queso Philadelphia y queso parmesano madurado.",
+            texture="Tortitas suaves de huevo y Philadelphia con espinacas tiernas y toque crujiente de nuez pecana.",
+            ccp="18 huevos exactos ([R5/R12]) y huella 100% disjunta en ventana de 4 semanas ([R10-DNA]).",
+            archetype=f"heptagon_s{tw}_huevo_plancha_espinaca_parmesano_ihop",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Espinacas", 300, "g", CAT_VEG),
+                _ing("Queso Philadelphia", 180, "g", CAT_DAIRY),
+                _ing("Queso parmesano", 50, "g", CAT_DAIRY),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Mantequilla", 48, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Saltee las espinacas con el ajo picado en la mitad de la mantequilla y dispóngalas calientes en los platos.",
+                "Bata los 18 huevos con el queso Philadelphia, la sal de mar y la pimienta negra, dore las tortitas en la plancha con el resto de la mantequilla y corone con el queso parmesano y la nuez pecana picada.",
+            ],
+        ),
+        sd=_course(
+            title="Batido Matutino de Nuez Pecana de la Granja, Leche de Coco y Canela (8°C) con 33Plus®",
+            technique=f"pecan_coconut_morning_smoothie_33plus_s{tw}",
+            serving_temp_c="8°C",
+            note="Preparado funcional matutino 2/7 energético cetogénico en frío con nuez pecana de la granja, leche de coco de alacena y 33Plus®.",
+            thermo="Licuado en frío a 8°C (<= 55°C).",
+            flavor="Nuez pecana tostada y leche de coco a la canela.",
+            texture="Batido cremoso a 8°C.",
+            ccp="Integrar 33Plus® (30 g) en frío.",
+            ingredients=[
+                _ing("Nuez pecana", 90, "g", CAT_FAT),
+                _ing("Leche de coco", 180, "ml", CAT_FAT),
+                _ing("Canela molida", 3, "g", CAT_SPICE),
+                _ing("Agua purificada", 540, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Licúe la nuez pecana tostada con la leche de coco fría, el agua purificada y la canela molida.",
+                "Integre los 30 g de 33Plus® y sirva a 8°C.",
+            ],
+        ),
+    )
+
+    d1_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Ensalada House Grill de Lechuga Romana con Jitomate, Alcaparras, Limón Real y Aceite de Oliva Extra Virgen",
+            technique=f"house_grill_romaine_caper_salad_s{tw}",
+            note="Ensalada verde americana 0% lácteos ([R2]) con alcaparras de alacena, limón real y aceite de oliva crudo.",
+            thermo="Servicio en frío a 8°C.",
+            flavor="Lechuga romana y jitomate con alcaparras y limón real.",
+            texture="Hojas enteras y crujientes.",
+            ccp="Cero lácteos ni mantequilla en la entrada ([R2]).",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Jitomate", 1, "piezas", CAT_VEG),
+                _ing("Alcaparras", 26, "g", CAT_SPICE),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Aceite de oliva", 36, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Trocee la lechuga romana y corte el jitomate en gajos regulares.",
+                "Aliñe en frío con las alcaparras, el jugo de limón real, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+        mn=_course(
+            title="Medallones Grill Steakhouse de Flat Steak a la Plancha con Mantequilla Maître d'Hôtel a la Mostaza y Hierbas Finas, Cebolla Dorada y Aguacate Hass",
+            technique=f"steakhouse_grill_flat_steak_mustard_herb_butter_s{tw}",
+            note="Escuela 2 (Grill Americano): 720 g de medallones de flat steak sellados a la plancha con mantequilla compuesta de mostaza y hierbas finas, cebolla dorada y abanico de aguacate Hass (100% inédito en ventana S46–S49).",
+            thermo="Sellado en plancha de hierro a 200°C y reposo con mantequilla compuesta.",
+            flavor="Corte de res jugoso con mantequilla a la mostaza, hierbas finas y aguacate Hass.",
+            texture="Exterior caramelizado e interior tierno.",
+            ccp="720 g reales de Flat steak (>= 660 g) y única presencia diaria de aguacate ([R5]).",
+            archetype=f"heptagon_s{tw}_res_medallones_mostaza_maitre_ihop",
+            ingredients=[
+                _ing("Flat steak", 720, "g", CAT_PROT),
+                _ing("Cebolla", 1, "piezas", CAT_VEG),
+                _ing("Aguacate", 1, "piezas", CAT_FAT),
+                _ing("Mantequilla", 54, "g", CAT_FAT),
+                _ing("Mostaza", 60, "g", CAT_SPICE),
+                _ing("Hierbas finas", 4, "g", CAT_SPICE),
+                _ing("Ajo", 9, "g", CAT_SPICE),
+                _ing("Sal con ajo", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Acreme la mitad de la mantequilla con la mostaza y las hierbas finas; dore la cebolla fileteada y el ajo picado en la plancha con el resto de la mantequilla.",
+                "Selle los medallones de flat steak sazonados con sal con ajo y pimienta negra a fuego alto, corone fuera del fuego con la mantequilla a la mostaza y acompañe con láminas de aguacate Hass.",
+            ],
+        ),
+        sd=_course(
+            title="Floretes de Brócoli al Vapor Aliñados en Frío con Orégano y Aceite de Oliva Extra Virgen",
+            technique=f"steamed_broccoli_cold_evoo_oregano_s{tw}",
+            note="Segunda guarnición vegetal única de Comida ([R4-SIDE] 2/7: brócoli), 0% lácteos y aceite de oliva crudo ([R2]).",
+            thermo="Vapor por 4 minutos y aliño en frío.",
+            flavor="Brócoli tierno con orégano y aceite de oliva extra virgen.",
+            texture="Floretes firmes al dente.",
+            ccp="Cero cocción del aceite de oliva ([R2]).",
+            ingredients=[
+                _ing("Brócoli", 540, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de oliva", 36, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Cueza los floretes de brócoli al vapor durante 4 minutos.",
+                "Retire del fuego y aderece en frío con el aceite de oliva extra virgen, el orégano y la sal de mar.",
+            ],
+        ),
+    )
+
+    d1_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Caldo Claro Americano de Fondo de Pollo con Dados Tiernos de Calabacita al Aceite de Coco",
+            technique=f"american_clear_chicken_zucchini_broth_s{tw}",
+            note="Consomé nocturno reconfortante 0% lácteos ([R2]) con calabacitas tiernas en fondo claro de pollo casero.",
+            thermo="Hervor suave a 90°C por 6 minutos.",
+            flavor="Fondo claro de pollo limpio con dados de calabacita.",
+            texture="Caldo ligero de fácil digestión nocturna.",
+            ccp="Cero lácteos ni ingredientes no declarados ([R2/R7]).",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Calabacitas", 240, "g", CAT_VEG),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Hierva suavemente el fondo claro de pollo con los dados de calabacita y la sal de mar durante 6 minutos.",
+                "Integre el aceite de coco neutro al apagar el fuego y sirva caliente.",
+            ],
+        ),
+        mn=_course(
+            title="Fricasé Country Americano al Sartén de Fajitas de Pechuga de Pavo con Champiñones Laminados en Velouté Blanca de Queso Cottage, Crema Ácida y Queso Manchego Fundido",
+            technique=f"american_skillet_turkey_mushroom_cream_fricassee_s{tw}",
+            note="Escuela 2 (Comfort Americano): 720 g de fajitas de pechuga de pavo salteadas al sartén con champiñones al ajo en velouté blanca de queso cottage procesado, crema ácida y queso manchego fundido (0% zoodles).",
+            thermo="Salteado en mantequilla a 175°C y fundido suave tapado al sartén a 150°C por 4 minutos.",
+            flavor="Pavo jugoso y champiñones en salsa cremosa de cottage, crema ácida y manchego.",
+            texture="Interior aterciopelado con cubierta fundente.",
+            ccp="720 g reales de Pechuga de pavo (>= 660 g) y digestión nocturna sin carne roja ni pescado azul ([R6]).",
+            archetype=f"heptagon_s{tw}_pavo_fricase_country_champinon_ihop",
+            ingredients=[
+                _ing("Pechuga de pavo", 720, "g", CAT_PROT),
+                _ing("Champiñón", 280, "g", CAT_VEG),
+                _ing("Queso cottage", 240, "g", CAT_DAIRY),
+                _ing("Crema ácida", 180, "g", CAT_DAIRY),
+                _ing("Queso manchego", 150, "g", CAT_DAIRY),
+                _ing("Mantequilla", 48, "g", CAT_FAT),
+                _ing("Ajo", 9, "g", CAT_SPICE),
+                _ing("Sal con ajo", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                cottage_step,
+                "Dore las fajitas de pechuga de pavo y los champiñones laminados en la mantequilla con el ajo picado, la sal con ajo y la pimienta negra.",
+                "Incorpore la pasta tersa de queso cottage y la crema ácida a fuego bajo, cubra con el queso manchego rallado y tape la sartén 4 minutos hasta fundir.",
+            ],
+        ),
+        sd=_course(
+            title="Cheesecake Deconstruido Nocturno de Queso Cottage, Almendra Fileteada y Canela (6°C) con 34Plus®",
+            technique=f"deconstructed_cottage_almond_night_cheesecake_34plus_s{tw}",
+            serving_temp_c="6°C",
+            note="Preparado funcional nocturno 2/7 (0% Teína) de caseína lenta sobre almendra fileteada de alacena con 34Plus®.",
+            thermo="Procesado en frío a 6°C (<= 58°C).",
+            flavor="Queso cottage sedoso con almendra tostada y canela.",
+            texture="Crema espesa de cuchara con base crujiente a 6°C.",
+            ccp="Integrar 34Plus® (30 g) en frío.",
+            ingredients=[
+                _ing("Queso cottage", 360, "g", CAT_DAIRY),
+                _ing("Almendras fileteadas", 50, "g", CAT_FAT),
+                _ing("Canela molida", 3, "g", CAT_SPICE),
+                _ing("Agua purificada", 300, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Disponga las almendras fileteadas tostadas con la canela molida en la base de 6 copas frías.",
+                "Procese en frío el queso cottage con el agua purificada y los 30 g de 34Plus® hasta punto de seda y corone las copas a 6°C.",
+            ],
+        ),
+    )
+
+    # =========================================================================
+    # DÍA 2 (MARTES 01 DIC) — 🌴 ESCUELA 3: SURESTE YUCATECO-TABASQUEÑO
+    # Vegs: Des(none: jitomate) | Com(lechuga, pepino, nopales) | Cen(brocoli, espinacas)
+    # Aromas: Des(cilantro, anis) | Com(limones, oregano) | Cen(limones, anis)
+    # =========================================================================
+    d2_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Carpaccio de Fresas a la Canela con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"southeast_cinnamon_strawberry_carpaccio_s{tw}",
+            note="Entrada matutina 0% lácteos ([R4.6]) de fresas laminadas a la canela con nueces y semillas.",
+            thermo="Servicio en frío a 6°C.",
+            flavor="Fresas con canela molida, nuez pecana y nuez de la India.",
+            texture="Láminas jugosas con crocancia noble.",
+            ccp="Cero lácteos en entrada frutal ([R4.6]).",
+            ingredients=[
+                _ing("Fresas", 180, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Canela molida", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Filetee las fresas en láminas tipo carpaccio y espolvoree la canela molida.",
+                "Distribuya encima las semillas y nueces mixtas, la nuez de la India y la nuez pecana de la granja.",
+            ],
+        ),
+        mn=_course(
+            title="Huevos de Hacienda Yucateca al Comal sobre Espejo de Sikil Pak Cetogénico de Ajonjolí Tostado, Nuez Pecana, Jitomate Asado y Cilantro con Queso Mozzarella",
+            technique=f"yucatecan_sikil_pak_sesame_pecan_eggs_s{tw}",
+            note="Escuela 3 (Alta Cocina del Sureste): 18 huevos al comal en mantequilla servidos sobre espejo tibio de Sikil Pak cetogénico (emulsión maya de ajonjolí tostado, nuez pecana de la granja, jitomate asado y cilantro) coronados con queso mozzarella.",
+            thermo="Tostado aromático de ajonjolí y nuez pecana a 160°C y cocción de huevos en mantequilla a 145°C.",
+            flavor="Recado maya aterciopelado de ajonjolí tostado, nuez pecana, jitomate asado y cilantro.",
+            texture="Espejo denso de semillas con huevos tiernos y mozzarella fundente.",
+            ccp="100% inédito en ventana S46–S49 (0% Motuleños) y rotación exacta de ajonjolí de alacena.",
+            archetype=f"heptagon_s{tw}_huevo_sikil_pak_ajonjoli_sureste",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Ajonjolí", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Jitomate", 2, "piezas", CAT_VEG),
+                _ing("Queso mozzarella", 150, "g", CAT_DAIRY),
+                _ing("Mantequilla", 48, "g", CAT_FAT),
+                _ing("Cilantro", 24, "g", CAT_VEG),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Tueste en seco el ajonjolí y la nuez pecana de la granja, y muélalos con los jitomates asados, el cilantro y la sal de mar hasta obtener un espejo terso de Sikil Pak.",
+                "Cocine los 18 huevos al comal con la mantequilla, móntelos sobre el espejo caliente de Sikil Pak y corone con el queso mozzarella.",
+            ],
+        ),
+        sd=_course(
+            title="Infusión Fría Rubí de Granada de la Granja y Anís Estrella (6°C) con 33Plus®",
+            technique=f"pomegranate_star_anise_chilled_infusion_33plus_s{tw}",
+            serving_temp_c="6°C",
+            note="Preparado funcional matutino 3/7 antioxidante en frío con granada de la granja y 33Plus®.",
+            thermo="Infusión previa enfriada a 6°C (<= 55°C).",
+            flavor="Granada de la granja y anís estrella.",
+            texture="Infusión cristalina con arilos rubí a 6°C.",
+            ccp="Integrar 33Plus® (30 g) a 6°C.",
+            ingredients=[
+                _ing("Granadas", 150, "g", CAT_FRUIT),
+                _ing("Anís estrella", 3, "g", CAT_SPICE),
+                _ing("Agua purificada", 840, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el anís estrella en 180 ml de agua purificada caliente, cuele y enfríe con el resto del agua helada.",
+                "Disuelva los 30 g de 33Plus® en frío y sirva sobre los arilos de granada a 6°C.",
+            ],
+        ),
+    )
+
+    d2_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Ensalada Costera del Sureste de Lechuga Romana y Pepino en Medias Lunas al Vinagre de Vino Tinto y Aceite de Oliva",
+            technique=f"southeast_romaine_cucumber_vinaigrette_s{tw}",
+            note="Entrada ligera 0% lácteos ([R2]) para abrir el servicio diurno de salmón.",
+            thermo="Emplatado en frío a 8°C.",
+            flavor="Lechuga romana y pepino con vinagre de vino tinto y aceite de oliva extra virgen.",
+            texture="Crujiente y refrescante.",
+            ccp="Cero lácteos y aceite de oliva en frío ([R2]).",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Pepino", 360, "g", CAT_VEG),
+                _ing("Vinagre de vino tinto", 18, "ml", CAT_SPICE),
+                _ing("Aceite de oliva", 36, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Trocee la lechuga romana y corte el pepino en medias lunas.",
+                "Aliñe en frío con el vinagre de vino tinto, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+        mn=_course(
+            title="Lomo de Salmón Estilo Alda al Sartén sobre Espejo de Queso Philadelphia, Láminas de Aguacate Hass, Alcaparras, Limón Real y Hierbas Finas en Mantequilla",
+            technique=f"alda_style_salmon_philadelphia_capers_s{tw}",
+            note="Escuela 3 / Fusión Costera: 720 g de lomo de salmón en horario diurno (14:30 hrs) sellado en mantequilla sobre espejo de queso Philadelphia, alcaparras de alacena, hierbas finas y aguacate Hass.",
+            thermo="Sellado en sartén a 175°C por 4 minutos por lado.",
+            flavor="Omega-3 marino con queso Philadelphia al limón real, alcaparras y aguacate Hass.",
+            texture="Piel dorada y centro jugoso sobre espejo cremoso.",
+            ccp="720 g reales de Lomo de salmón en Comida diurna ([R6]) y única presencia diaria de aguacate ([R5]).",
+            archetype="salmon_estilo_alda_philadelphia_alcaparras",
+            ingredients=[
+                _ing("Lomo de salmón", 720, "g", CAT_PROT),
+                _ing("Queso Philadelphia", 180, "g", CAT_DAIRY),
+                _ing("Aguacate", 1, "piezas", CAT_FAT),
+                _ing("Alcaparras", 28, "g", CAT_SPICE),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Mantequilla", 48, "g", CAT_FAT),
+                _ing("Hierbas finas", 4, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Acreme el queso Philadelphia tibio con el jugo de limón real y las hierbas finas para formar el espejo en los platos.",
+                "Selle el lomo de salmón en sartén con la mantequilla, la sal de mar y la pimienta negra; móntelo sobre el espejo y corone con las alcaparras y láminas de aguacate Hass.",
+            ],
+        ),
+        sd=_course(
+            title="Pencas de Nopal de la Granja Asadas al Comal con Orégano y Aceite de Oliva Extra Virgen en Frío",
+            technique=f"comal_grilled_nopales_cold_evoo_s{tw}",
+            note="Tercera guarnición vegetal única de Comida ([R4-SIDE] 3/7: nopales), 0% lácteos y aceite de oliva aplicado fuera del fuego ([R2]).",
+            thermo="Asado en seco al comal a 190°C y aliño final en frío.",
+            flavor="Nopales de la granja al orégano y aceite de oliva extra virgen.",
+            texture="Firmes y jugosos.",
+            ccp="Aplicar el aceite de oliva estrictamente fuera del fuego ([R2]).",
+            ingredients=[
+                _ing("Nopales", 480, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de oliva", 30, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Ase las pencas de nopal de la granja en el comal caliente en seco con la sal de mar y el orégano.",
+                "Retire del fuego, corte en tiras y aliñe en frío con el aceite de oliva extra virgen.",
+            ],
+        ),
+    )
+
+    d2_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Caldo Claro Tabasqueño de Fondo de Pollo con Jitomate Asado, Ajo Dorado y Limón Real al Aceite de Coco",
+            technique=f"tabascan_roasted_tomato_chicken_broth_s{tw}",
+            note="Caldo claro nocturno del Sureste sin lácteos ni hojas de laurel ([R2]) en fondo claro de pollo casero.",
+            thermo="Infusión a 90°C por 8 minutos.",
+            flavor="Jitomate asado, ajo dorado y toque cítrico de limón real.",
+            texture="Consomé ligero y limpio.",
+            ccp="Cero lácteos y 0 g de hojas de laurel sin stock ([R2/R8]).",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Jitomate", 1, "piezas", CAT_VEG),
+                _ing("Ajo", 9, "g", CAT_SPICE),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Dore el ajo y el jitomate asado en el aceite de coco neutro, vierta el fondo claro de pollo con la sal de mar y hierva suavemente 8 minutos.",
+                "Perfume fuera del fuego con el jugo de limón real y sirva caliente.",
+            ],
+        ),
+        mn=_course(
+            title="Milanesa de Pechuga de Pollo en Costra Crujiente de Nuez Pecana, Nuez de la India y Semillas Mixtas al Horno sobre Espinacas y Floretes de Brócoli al Aceite de Coco",
+            technique=f"pecan_cashew_crusted_baked_chicken_broccoli_s{tw}",
+            note="Escuela 3 (Sureste): 720 g de milanesa de pechuga de pollo horneada en costra de nuez pecana de la granja, nuez de la India y semillas mixtas sobre cama de espinacas y brócoli.",
+            thermo="Horneado a 190°C durante 14 minutos.",
+            flavor="Costra tostada de nueces con pollo jugoso, espinacas y brócoli.",
+            texture="Crujiente por fuera y tierno al centro.",
+            ccp="720 g reales de Pechuga de pollo (>= 660 g) y 0 ingredientes fantasma en pasos ([R7-STEPS]).",
+            archetype="pollo_milanesa_costra_nuez",
+            ingredients=[
+                _ing("Pechuga de pollo", 720, "g", CAT_PROT),
+                _ing("Semillas y nueces mixtas", 120, "g", CAT_FAT),
+                _ing("Nuez pecana", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 90, "g", CAT_FAT),
+                _ing("Brócoli", 450, "g", CAT_VEG),
+                _ing("Espinacas", 300, "g", CAT_VEG),
+                _ing("Aceite de coco", 48, "g", CAT_FAT),
+                _ing("Sal con ajo", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Triture las semillas y nueces mixtas, la nuez pecana y la nuez de la India con la sal con ajo y la pimienta negra, y adhiera la costra a las milanesas de pechuga de pollo barnizadas con la mitad del aceite de coco.",
+                "Hornee a 190°C durante 14 minutos y sirva sobre las espinacas y los floretes de brócoli salteados en el aceite de coco restante.",
+            ],
+        ),
+        sd=_course(
+            title="Horchata Tibia Nocturna de Semillas Mixtas, Anís Estrella y Vainilla (52°C) con 34Plus®",
+            technique=f"warm_mixed_seeds_anise_horchata_34plus_s{tw}",
+            serving_temp_c="52°C",
+            note="Preparado funcional nocturno 3/7 (0% Teína) tibio a 52°C con 34Plus®.",
+            thermo="Emulsión tibia a 52°C (<= 58°C).",
+            flavor="Semillas mixtas con anís estrella y vainilla.",
+            texture="Horchata tibia aterciopelada.",
+            ccp="Templar a 52°C antes de integrar 34Plus® (30 g).",
+            ingredients=[
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Anís estrella", 3, "g", CAT_SPICE),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+                _ing("Agua purificada", 960, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el anís estrella en el agua purificada, cuele a 52°C y licúe con las semillas y nueces mixtas y el extracto de vainilla.",
+                "Integre los 30 g de 34Plus® y sirva a 52°C.",
+            ],
+        ),
+    )
+
+    # =========================================================================
+    # DÍA 3 (MIÉRCOLES 02 DIC) — 🇪🇸 ESCUELA 4: ASADOR ESPAÑOL Y CAZUELA
+    # Vegs: Des(espinacas) | Com(morron, calabacitas) | Cen(lechuga, acelgas, coliflor)
+    # Aromas: Des(romero) | Com(comino, oregano) | Cen(limones)
+    # =========================================================================
+    d3_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Tartar Castellano de Zarzamora a la Vainilla con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"castilian_vanilla_blackberry_tartar_s{tw}",
+            note="Entrada matutina 0% lácteos ([R4.6]) de zarzamora a la vainilla con nueces y semillas.",
+            thermo="Servicio en frío a 6°C.",
+            flavor="Zarzamora perfumada con vainilla y frutos secos.",
+            texture="Firme y crujiente.",
+            ccp="Cero lácteos ([R4.6]).",
+            ingredients=[
+                _ing("Zarzamora", 120, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+            ],
+            steps=[
+                "Mezcle suavemente la zarzamora con el extracto de vainilla en moldes individuales fríos.",
+                "Corone con las semillas y nueces mixtas, la nuez de la India y la nuez pecana de la granja.",
+            ],
+        ),
+        mn=_course(
+            title="Sartén Ibérico de Huevos Cuajados en Aceite de Coco sobre Espinacas Salteadas al Ajo, Aceitunas Manzanilla, Queso Cottage y Queso Manchego",
+            technique=f"iberian_skillet_eggs_spinach_olives_manchego_s{tw}",
+            note="Escuela 4 (Taberna Española): 18 huevos cuajados en sartén de hierro sobre espinacas salteadas en aceite de coco con aceitunas manzanilla de alacena, queso cottage y queso manchego.",
+            thermo="Salteado en sartén de hierro a 165°C y cuajado tapado a fuego suave por 5 minutos.",
+            flavor="Espinacas al ajo con aceitunas manzanilla y queso manchego fundido.",
+            texture="Huevos tiernos sobre base jugosa mediterráneo-ibérica.",
+            ccp="18 huevos exactos ([R5/R12]) y 0 colisión morfológica ([R10-DNA]).",
+            archetype=f"heptagon_s{tw}_huevo_sarten_iberico_aceitunas_castellano",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Espinacas", 300, "g", CAT_VEG),
+                _ing("Aceitunas manzanilla", 55, "g", CAT_SPICE),
+                _ing("Queso cottage", 180, "g", CAT_DAIRY),
+                _ing("Queso manchego", 120, "g", CAT_DAIRY),
+                _ing("Aceite de coco", 48, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                cottage_step,
+                "Saltee las espinacas con el ajo laminado y las aceitunas manzanilla en el aceite de coco neutro y mézclelas en la sartén de hierro con la pasta tersa de queso cottage.",
+                "Casque encima los 18 huevos con la sal de mar, cubra con el queso manchego rallado y tape la sartén a fuego bajo durante 5 minutos.",
+            ],
+        ),
+        sd=_course(
+            title="Lassi Matutino de Fresas, Yogur Griego y Romero de la Granja (6°C) con 33Plus®",
+            technique=f"strawberry_rosemary_yogurt_lassi_33plus_s{tw}",
+            serving_temp_c="6°C",
+            note="Preparado funcional matutino 4/7 probiótico en frío con fresas, yogur griego, romero de la granja y 33Plus®.",
+            thermo="Emulsión en frío a 6°C (<= 55°C).",
+            flavor="Fresas, yogur griego y eco herbal de romero.",
+            texture="Lassi cremoso a 6°C.",
+            ccp="Integrar 33Plus® (30 g) en frío y única aparición diaria de romero ([R4-AROMA]).",
+            ingredients=[
+                _ing("Yogur griego", 300, "g", CAT_DAIRY),
+                _ing("Fresas", 120, "g", CAT_FRUIT),
+                _ing("Romero", 4, "g", CAT_VEG),
+                _ing("Agua purificada", 420, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el romero de la granja en 100 ml de agua purificada, cuele y enfríe; licúe con el yogur griego, las fresas y el agua fría restante.",
+                "Integre los 30 g de 33Plus® y sirva a 6°C.",
+            ],
+        ),
+    )
+
+    d3_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Caldo Claro del Asador Vasco en Fondo de Pollo con Pimiento Morrón Asado, Ajo Dorado y Comino al Aceite de Coco",
+            technique=f"basque_roasted_pepper_garlic_chicken_broth_s{tw}",
+            note="Caldo reconfortante 0% lácteos y 0% Fondo de res ficticio ([R2/R8-LOGISTICS]), elaborado con fondo claro de pollo casero y pimiento morrón de alacena.",
+            thermo="Infusión caliente a 90°C por 8 minutos.",
+            flavor="Morrón asado, ajo dorado y comino suave en fondo claro de pollo.",
+            texture="Caldo limpio y aromático.",
+            ccp="Cero Fondo de res sin hueso y cero hojas de laurel ([R8-LOGISTICS]).",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Morrón", 2, "piezas", CAT_VEG),
+                _ing("Ajo", 9, "g", CAT_SPICE),
+                _ing("Comino", 3, "g", CAT_SPICE),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Dore el ajo laminado y las tiras de pimiento morrón asado en el aceite de coco neutro con el comino.",
+                "Vierta el fondo claro de pollo con la sal de mar, hierva suavemente 8 minutos y sirva caliente.",
+            ],
+        ),
+        mn=_course(
+            title="Fajitas de Mojarra a la Bilbaína del Asador Vasco Doradas en Aceite de Coco con Ajo Laminado, Vinagre de Vino Tinto, Alcaparras y Nuez de la India Tostada",
+            technique=f"basque_bilbaina_tilapia_garlic_vinegar_capers_s{tw}",
+            note="Escuela 4 (Asador Español): 750 g de fajitas de mojarra a la bilbaína (emulsión vasca de aceite de coco, ajo dorado, vinagre de vino tinto, alcaparras de alacena y nuez de la India tostada; 0% Murciana).",
+            thermo="Sellado en sartén a 180°C y emulsión bilbaína templada.",
+            flavor="Refrito vasco de ajo laminado, vinagre de vino tinto, alcaparras y nuez de la India.",
+            texture="Pescado jugoso con refrito aromático y crocancia de nuez.",
+            ccp="750 g reales de Fajitas de mojarra (>= 660 g) y alcaparras dentro del stock vivo de alacena.",
+            archetype=f"heptagon_s{tw}_mojarra_bilbaina_alcaparras_vasco",
+            ingredients=[
+                _ing("Fajitas de mojarra", 750, "g", CAT_PROT),
+                _ing("Nuez de la India", 90, "g", CAT_FAT),
+                _ing("Alcaparras", 28, "g", CAT_SPICE),
+                _ing("Vinagre de vino tinto", 24, "ml", CAT_SPICE),
+                _ing("Ajo", 15, "g", CAT_SPICE),
+                _ing("Aceite de coco", 60, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Selle las fajitas de mojarra sazonadas con sal de mar y pimienta negra en la mitad del aceite de coco neutro y resérvelas calientes.",
+                "Dore el ajo laminado y la nuez de la India picada en el resto del aceite de coco, desglase con el vinagre de vino tinto y las alcaparras, y bañe el pescado al servir.",
+            ],
+        ),
+        sd=_course(
+            title="Láminas de Calabacitas Asadas al Comal con Orégano y Aceite de Coco Neutro",
+            technique=f"comal_grilled_zucchini_oregano_coconut_s{tw}",
+            note="Cuarta guarnición vegetal única de Comida ([R4-SIDE] 4/7: calabacitas), 0% lácteos ([R2]).",
+            thermo="Asado al comal a 185°C por 4 minutos.",
+            flavor="Calabacitas doradas con orégano y sal de mar.",
+            texture="Láminas tiernas con marcas de comal.",
+            ccp="Única presencia diaria de orégano ([R4-AROMA]).",
+            ingredients=[
+                _ing("Calabacitas", 360, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de coco", 36, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Lamine las calabacitas a lo largo y áselas en el comal caliente con el aceite de coco neutro.",
+                "Sazone con el orégano y la sal de mar al retirar.",
+            ],
+        ),
+    )
+
+    d3_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Ensalada de Lechuga Romana y Hojas de Acelgas de la Granja con Limón Real y Aceite de Oliva Extra Virgen",
+            technique=f"romaine_chard_lemon_evoo_salad_s{tw}",
+            note="Entrada nocturna 0% lácteos ([R2]) con acelgas y limones de Granja El Herami.",
+            thermo="Servicio en frío a 8°C.",
+            flavor="Lechuga romana y acelgas con limón real y aceite de oliva extra virgen.",
+            texture="Hojas crujientes en chiffonnade.",
+            ccp="Cero lácteos ni ingredientes no declarados ([R2/R7-STEPS]).",
+            ingredients=[
+                _ing("Lechuga", 2, "piezas", CAT_VEG),
+                _ing("Acelgas", 300, "g", CAT_VEG),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Aceite de oliva", 54, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Disponga las 2 lechugas troceadas y las hojas de acelga de la granja en corte fino en platos fríos.",
+                "Aliñe al momento con el jugo de limón real, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+        mn=_course(
+            title="Gratinado Cántabro al Sartén de Lomo de Atún en Agua con Floretes de Coliflor, Cebolla Confitada, Mayonesa, Queso Mozzarella y Aguacate Hass",
+            technique=f"cantabrian_tuna_cauliflower_mayo_mozzarella_skillet_s{tw}",
+            note="Escuela 4 (Tapas del Norte Español): 700 g de atún en agua de alacena ($0) salteados con floretes tiernos de coliflor y cebolla confitada, ligados con mayonesa de alacena ($0), queso mozzarella fundido y aguacate Hass (0% morrones rellenos).",
+            thermo="Confitado suave y gratinado tapado al sartén a 170°C por 5 minutos.",
+            flavor="Atún jugoso con coliflor, emulsión cántabra de mayonesa y mozzarella con aguacate Hass.",
+            texture="Cremoso y ligero para el descanso nocturno.",
+            ccp="700 g reales de Atún en agua (>= 660 g, stock vivo $0) y única presencia diaria de aguacate ([R5]).",
+            archetype=f"heptagon_s{tw}_atun_gratinado_cantabro_coliflor_castellano",
+            ingredients=[
+                _ing("Atún en agua", 700, "g", CAT_PROT),
+                _ing("Coliflor", 300, "g", CAT_VEG),
+                _ing("Cebolla", 1, "piezas", CAT_VEG),
+                _ing("Aguacate", 1, "piezas", CAT_FAT),
+                _ing("Mayonesa", 165, "g", CAT_FAT),
+                _ing("Queso mozzarella", 150, "g", CAT_DAIRY),
+                _ing("Aceite de coco", 36, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Cueza al vapor breve los floretes pequeños de coliflor y acitrone la cebolla en el aceite de coco neutro con sal de mar.",
+                "Incorpore el atún en agua bien drenado y la mayonesa, cubra con el queso mozzarella rallado, tape 5 minutos hasta fundir y sirva con gajos de aguacate Hass.",
+            ],
+        ),
+        sd=_course(
+            title="Tisana Láctea Nocturna de Coco Rallado Tostado y Hojas de Albahaca (52°C) con 34Plus®",
+            technique=f"toasted_coconut_basil_night_tisane_milk_34plus_s{tw}",
+            serving_temp_c="52°C",
+            note="Preparado funcional nocturno 4/7 (0% Teína) tibio y sedoso a 52°C aprovechando coco rallado y albahaca de alacena ($0) con 34Plus®.",
+            thermo="Emulsión tibia a 52°C (<= 58°C).",
+            flavor="Coco rallado tostado y eco aromático de hojas de albahaca.",
+            texture="Leche vegetal tibia y aterciopelada a 52°C.",
+            ccp="Templar a 52°C antes de integrar 34Plus® (30 g) y huella 100% inédita en ventana S46–S49 ([R10-FUNC-DNA]).",
+            ingredients=[
+                _ing("Coco rallado", 60, "g", CAT_FAT),
+                _ing("Albahaca", 12, "g", CAT_SPICE),
+                _ing("Agua purificada", 960, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione brevemente las hojas enteras de albahaca en 240 ml de agua purificada caliente, extraiga las ramas con pinza y atempere con el resto del agua a 52°C.",
+                "Licúe el agua aromática tibia con el coco rallado tostado y los 30 g de 34Plus® hasta obtener una bebida sedosa y sirva a 52°C.",
+            ],
+        ),
+    )
+
+    # =========================================================================
+    # DÍA 4 (JUEVES 03 DIC) — 🇫🇷 ESCUELA 5: BISTRÓ EUROPEO
+    # Vegs: Des(coliflor) | Com(lechuga, morron, pepino) | Cen(champinon, espinacas)
+    # Aromas: Des(romero) | Com(limones, oregano) | Cen(limones, tomillo, albahaca)
+    # =========================================================================
+    d4_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Compota Fría Bistró de Granadas de la Granja y Canela con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"bistro_cold_pomegranate_cinnamon_compote_s{tw}",
+            note="Entrada matutina 0% lácteos ([R4.6]) con granadas de la granja y frutos secos.",
+            thermo="Maceración en frío a 6°C.",
+            flavor="Granada de la granja a la canela con semillas mixtas y nuez pecana.",
+            texture="Arilos crujientes y nueces.",
+            ccp="Cero lácteos ([R4.6]).",
+            ingredients=[
+                _ing("Granadas", 120, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Canela molida", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Desgrane las granadas de la granja y macere ligeramente los arilos en frío con la canela molida.",
+                "Sirva con las semillas y nueces mixtas, la nuez de la India y la nuez pecana.",
+            ],
+        ),
+        mn=_course(
+            title="Focaccia Keto Horneada de Coliflor y 4 Quesos (Manchego, Cottage, Mozzarella y Philadelphia) con Huevos al Plato y Romero de la Granja",
+            technique=f"bistro_cauliflower_four_cheese_focaccia_eggs_s{tw}",
+            note="Escuela 5 (Bistró Europeo): única Focaccia Keto de la semana (horneada con coliflor y 4 quesos al romero de la granja) coronada con 18 huevos al plato.",
+            thermo="Horneado de base a 195°C y cuajado de huevos a 180°C por 6 minutos.",
+            flavor="Pan plano cetogénico de 4 quesos y romero con huevos a la mantequilla.",
+            texture="Base dorada y esponjosa con huevos tiernos encima.",
+            ccp="Única Focaccia de la semana ([R10-DNA]), 18 huevos exactos ([R5/R12]) y única presencia diaria de romero.",
+            archetype="focaccia_keto_tres_quesos_esparragos",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Coliflor", 250, "g", CAT_VEG),
+                _ing("Queso mozzarella", 185, "g", CAT_DAIRY),
+                _ing("Queso cottage", 180, "g", CAT_DAIRY),
+                _ing("Queso Philadelphia", 120, "g", CAT_DAIRY),
+                _ing("Queso manchego", 90, "g", CAT_DAIRY),
+                _ing("Romero", 6, "g", CAT_VEG),
+                _ing("Mantequilla", 36, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                cottage_step,
+                "Ralle la coliflor, mézclela con el queso manchego, la pasta tersa de queso cottage, 130 g del queso mozzarella, el queso Philadelphia y el romero de la granja, y hornee hasta formar una focaccia dorada.",
+                "Casque los 18 huevos sobre la focaccia con la mantequilla, la sal de mar y los 55 g restantes de queso mozzarella, y hornee 6 minutos hasta cuajar las claras.",
+            ],
+        ),
+        sd=_course(
+            title="Cappuccino Vegetal Espumoso de Almendra Fileteada, Leche de Coco, Clavo de Olor y Vainilla (52°C) con 33Plus®",
+            technique=f"almond_coconut_clove_vegetal_cappuccino_33plus_s{tw}",
+            serving_temp_c="52°C",
+            note="Preparado funcional matutino 5/7 libre de Té Chai ([R10-FUNC-DNA]), elaborado con almendras fileteadas y leche de coco de alacena ($0) a 52°C con 33Plus®.",
+            thermo="Infusión de clavo templada y espumado barista a 52°C (<= 55°C).",
+            flavor="Almendra fileteada, leche de coco, clavo de olor y vainilla.",
+            texture="Espuma aterciopelada estilo barista a 52°C.",
+            ccp="0% Té Chai y 33Plus® (30 g) integrado a 52°C.",
+            ingredients=[
+                _ing("Almendras fileteadas", 50, "g", CAT_FAT),
+                _ing("Leche de coco", 150, "ml", CAT_FAT),
+                _ing("Clavo de olor", 2, "g", CAT_SPICE),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+                _ing("Agua purificada", 750, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el clavo de olor en una fracción del agua purificada caliente, cuele y atempere a 52°C con el resto del agua y la leche de coco.",
+                "Licúe con las almendras fileteadas, el extracto de vainilla y los 30 g de 33Plus® hasta espumar y sirva a 52°C.",
+            ],
+        ),
+    )
+
+    d4_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Ensalada Bistró de Lechuga Romana y Pistaches Tostados con Vinagreta Francesa de Mostaza, Limón Real, Orégano y Aceite de Oliva",
+            technique=f"european_bistro_romaine_pistachio_salad_s{tw}",
+            note="Ensalada verde obligatoria para plato denso de carne molida ([R2]), ajustada exactamente a los 50 g de pistaches disponibles en alacena ($0).",
+            thermo="Emplatado en frío a 8°C.",
+            flavor="Vinagreta francesa de mostaza, limón real, orégano y aceite de oliva con pistaches sobre lechuga romana.",
+            texture="Hojas crujientes y pistaches tostados.",
+            ccp="Cero lácteos ni mantequilla en la entrada ([R2]) y pistaches 100% cubiertos por alacena.",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Pistaches", 50, "g", CAT_FAT),
+                _ing("Mostaza", 60, "g", CAT_SPICE),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de oliva", 54, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Corte la lechuga romana en trozos regulares y dispóngala con los pistaches tostados.",
+                "Emulsione en frío la mostaza con el jugo de limón real, el orégano, el aceite de oliva extra virgen y la sal de mar, y aderece al servir.",
+            ],
+        ),
+        mn=_course(
+            title="Bifteck Haché Francés Estilo Bistró de Carne Molida de Res a la Plancha con Salsa Cremosa de Crema Ácida, Alcaparras, Queso Manchego y Abanico de Aguacate Hass",
+            technique=f"french_bistro_hache_beef_capers_sour_cream_griddle_s{tw}",
+            note="Escuela 5 (Bistró Europeo): 720 g reales de carne molida de res formados en medallones estilo Bifteck Haché a la plancha, bañados con emulsión francesa de crema ácida, alcaparras de alacena y queso manchego con abanico de aguacate Hass.",
+            thermo="Sellado a la plancha a 190°C (centro a 72°C) y napado cremoso a 80°C.",
+            flavor="Bistró lionés de carne sellada, alcaparras, crema ácida, queso manchego y aguacate Hass.",
+            texture="Medallones jugosos con corteza dorada y salsa aterciopelada.",
+            ccp="Elevado a 720 g reales de Carne molida (>= 660 g), única presencia diaria de aguacate ([R5]) y Jaccard < 0.50 en ventana S46–S53.",
+            archetype=f"heptagon_s{tw}_res_bifteck_hache_alcaparras_bistro",
+            ingredients=[
+                _ing("Carne molida", 720, "g", CAT_PROT),
+                _ing("Crema ácida", 180, "g", CAT_DAIRY),
+                _ing("Queso manchego", 120, "g", CAT_DAIRY),
+                _ing("Aguacate", 1, "piezas", CAT_FAT),
+                _ing("Alcaparras", 28, "g", CAT_SPICE),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Comino", 3, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Sazone la carne molida de res con el ajo picado, el comino, la sal de mar y la pimienta negra, forme 6 medallones estilo Bifteck Haché y séllelos en la plancha con el aceite de coco neutro.",
+                "Integre a fuego suave la crema ácida con las alcaparras y el queso manchego rallado hasta fundir, nape los medallones calientes y acompañe con abanico de aguacate Hass.",
+            ],
+        ),
+        sd=_course(
+            title="Carpaccio Bistró de Pepino en Láminas Finas con Ajonjolí Tostado, Vinagre de Vino Tinto y Aceite de Oliva Extra Virgen",
+            technique=f"bistro_chilled_cucumber_sesame_carpaccio_s{tw}",
+            note="Quinta guarnición vegetal única de Comida ([R4-SIDE] 5/7: pepino), 0% lácteos y aceite de oliva aplicado en frío ([R2]).",
+            thermo="Servicio en frío a 8°C.",
+            flavor="Pepino laminado con ajonjolí tostado, vinagre de vino tinto y aceite de oliva extra virgen.",
+            texture="Láminas crujientes y ligeras.",
+            ccp="7/7 vegetales distintos en guarnición de Comida ([R4-SIDE]) y 0% lácteos ([R2]).",
+            ingredients=[
+                _ing("Pepino", 360, "g", CAT_VEG),
+                _ing("Ajonjolí", 30, "g", CAT_FAT),
+                _ing("Vinagre de vino tinto", 18, "ml", CAT_SPICE),
+                _ing("Aceite de oliva", 54, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Lamine finamente el pepino en plato frío y espolvoree el ajonjolí tostado.",
+                "Aliñe en frío fuera del fuego con el vinagre de vino tinto, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+    )
+
+    d4_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Consomé Bistró de Fondo Claro de Pollo al Tomillo y Limón Real",
+            technique=f"bistro_thyme_lemon_chicken_consomme_s{tw}",
+            note="Consomé francés nocturno 0% lácteos ([R2]) con tomillo de alacena y limón real.",
+            thermo="Infusión a 90°C por 6 minutos.",
+            flavor="Fondo claro de pollo al tomillo y limón real.",
+            texture="Caldo cristalino y sedante.",
+            ccp="Tomillo ajustado al stock real de alacena (<= 8 g semanales).",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Tomillo", 3, "g", CAT_SPICE),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Hierva suavemente el fondo claro de pollo con el tomillo y la sal de mar durante 6 minutos.",
+                "Sirva caliente con el jugo de limón real y el aceite de coco neutro.",
+            ],
+        ),
+        mn=_course(
+            title="Blanquette Francesa Bistró al Vapor y Sartén de Fajitas de Mojarra con Champiñones Laminados, Espinacas, Queso Cottage, Mantequilla y Hierbas Finas",
+            technique=f"french_bistro_tilapia_mushroom_spinach_blanquette_s{tw}",
+            note="Escuela 5 (Bistró Europeo): reemplaza la doble masa horneada por técnica francesa clásica de Blanquette ligera con 720 g de fajitas de mojarra, champiñones, espinacas, mantequilla y velouté de queso cottage y hierbas finas.",
+            thermo="Cocción suave a 85°C en emulsión de mantequilla y pasta de cottage.",
+            flavor="Pescado blanco delicado con champiñones, espinacas, mantequilla y hierbas finas.",
+            texture="Fajitas suaves envueltas en salsa blanquette aterciopelada.",
+            ccp="720 g reales de Fajitas de mojarra (>= 660 g), 0% doble Focaccia ([R10-DNA]) y digestión nocturna óptima ([R6]).",
+            archetype=f"heptagon_s{tw}_mojarra_blanquette_champinon_bistro",
+            ingredients=[
+                _ing("Fajitas de mojarra", 720, "g", CAT_PROT),
+                _ing("Champiñón", 250, "g", CAT_VEG),
+                _ing("Espinacas", 300, "g", CAT_VEG),
+                _ing("Queso cottage", 240, "g", CAT_DAIRY),
+                _ing("Queso Philadelphia", 90, "g", CAT_DAIRY),
+                _ing("Mantequilla", 48, "g", CAT_FAT),
+                _ing("Hierbas finas", 3, "g", CAT_SPICE),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                cottage_step,
+                "Saltee los champiñones laminados, el ajo picado y las espinacas en la mantequilla con las hierbas finas, la sal de mar y la pimienta negra.",
+                "Incorpore las fajitas de mojarra, cocine suavemente 6 minutos y ligue fuera de hervor con la pasta tersa de queso cottage y el queso Philadelphia.",
+            ],
+        ),
+        sd=_course(
+            title="Tisana Nocturna de Hojas de Albahaca, Clavo de Olor y Canela (54°C) con 34Plus®",
+            technique=f"basil_clove_cinnamon_night_tisane_34plus_s{tw}",
+            serving_temp_c="54°C",
+            note="Preparado funcional nocturno 5/7 (0% Teína) relajante a 54°C con albahaca de alacena y 34Plus®.",
+            thermo="Infusión herbal y templado a 54°C (<= 58°C).",
+            flavor="Albahaca aromática, clavo de olor y canela.",
+            texture="Tisana limpia a 54°C.",
+            ccp="Templar a 54°C antes de integrar 34Plus® (30 g).",
+            ingredients=[
+                _ing("Albahaca", 12, "g", CAT_SPICE),
+                _ing("Clavo de olor", 2, "g", CAT_SPICE),
+                _ing("Canela molida", 3, "g", CAT_SPICE),
+                _ing("Agua purificada", 1080, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione las hojas de albahaca con el clavo de olor y la canela molida en el agua purificada por 5 minutos y cuele.",
+                "Atempere a 54°C y disuelva los 30 g de 34Plus®.",
+            ],
+        ),
+    )
+
+    # =========================================================================
+    # DÍA 5 (VIERNES 04 DIC) — 🌊 ESCUELA 6: PACÍFICO & ORIENTE
+    # Vegs: Des(coliflor) | Com(lechuga, brocoli, acelgas) | Cen(calabacitas)
+    # Aromas: Des(curcuma) | Com(oregano) | Cen(cilantro, limones, tomillo)
+    # =========================================================================
+    d5_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Coulis Rústico Oriental de Fresas con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"oriental_rustic_strawberry_nut_coulis_s{tw}",
+            note="Entrada matutina 0% lácteos ([R4.6]) con fresas, semillas mixtas, nuez de la India y nuez pecana.",
+            thermo="Servicio en frío a 6°C.",
+            flavor="Fresas jugosas con crocancia de nueces.",
+            texture="Coulis rústico con semillas enteras.",
+            ccp="Cero lácteos y cero ingredientes fantasma ([R4.6/R7-STEPS]).",
+            ingredients=[
+                _ing("Fresas", 150, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+            ],
+            steps=[
+                "Trocee las fresas desinfectadas formando un coulis rústico en tazones fríos.",
+                "Añada encima las semillas y nueces mixtas, la nuez de la India y la nuez pecana de la granja.",
+            ],
+        ),
+        mn=_course(
+            title="Omurice Keto Japonés (Omelette Terso de Huevos Relleno de Grano Fino de Coliflor al Wok con Germinado, Cebolla, Aceite de Coco y Emulsión de Curry Dorado en Leche de Coco y Cúrcuma)",
+            technique=f"japanese_keto_omurice_cauliflower_golden_curry_s{tw}",
+            note="Escuela 6 (Pacífico & Oriente): 18 huevos en mantos tersos rellenos de grano de coliflor y germinado al wok, bañados con emulsión de leche de coco de alacena y cúrcuma.",
+            thermo="Salteado al wok a 190°C y cuajado sedoso en sartén a 150°C.",
+            flavor="Curry japonés suave de leche de coco y cúrcuma sobre coliflor y germinado.",
+            texture="Manto elástico de huevo con relleno crujiente.",
+            ccp="18 huevos exactos ([R5/R12]) y única presencia diaria de cúrcuma ([R4-AROMA]).",
+            archetype="huevo_omurice_keto_coliflor",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Coliflor", 250, "g", CAT_VEG),
+                _ing("Leche de coco", 170, "ml", CAT_FAT),
+                _ing("Cúrcuma", 8, "g", CAT_SPICE),
+                _ing("Germinado", 180, "g", CAT_VEG),
+                _ing("Cebolla", 1, "piezas", CAT_VEG),
+                _ing("Aceite de coco", 48, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Ralle la coliflor en grano fino y saltéela al wok con la mitad del aceite de coco, la cebolla picada, el germinado y la pimienta negra.",
+                "Cuaje los 18 huevos batidos con sal de mar en el resto del aceite de coco, envuelva la coliflor estilo Omurice y bañe con reducción tibia de la leche de coco y la cúrcuma.",
+            ],
+        ),
+        sd=_course(
+            title="Tiramisú Keto Blanco en Copa de Queso Philadelphia, Coco Rallado, Anís Estrella y Vainilla (6°C) con 33Plus®",
+            technique=f"white_keto_philadelphia_coconut_anise_tiramisu_33plus_s{tw}",
+            serving_temp_c="6°C",
+            note="Preparado funcional matutino 6/7 libre de Jamaica ([R10-FUNC-DNA], reservando Jamaica exclusivamente para R#57), elaborado con queso Philadelphia, coco rallado y anís estrella de alacena y 33Plus®.",
+            thermo="Emulsión y montaje en frío a 6°C (<= 55°C).",
+            flavor="Crema blanca de queso Philadelphia y coco rallado con eco de anís estrella y vainilla.",
+            texture="Capas cremosas de cuchara a 6°C.",
+            ccp="0% Jamaica fuera de R#57 y 33Plus® (30 g) integrado en frío.",
+            ingredients=[
+                _ing("Queso Philadelphia", 120, "g", CAT_DAIRY),
+                _ing("Coco rallado", 48, "g", CAT_FAT),
+                _ing("Anís estrella", 3, "g", CAT_SPICE),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+                _ing("Agua purificada", 420, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el anís estrella en 120 ml de agua purificada caliente, cuele y enfríe con el resto del agua helada; licúe con el queso Philadelphia, el extracto de vainilla y los 30 g de 33Plus®.",
+                "Monte en copas alternando capas de la crema con el coco rallado y sirva a 6°C.",
+            ],
+        ),
+    )
+
+    d5_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Ensalada Oriental de Lechuga Romana, Germinado Crujiente y Ajonjolí Tostado al Vinagre de Vino Tinto y Aceite de Oliva",
+            technique=f"oriental_romaine_sprout_sesame_salad_s{tw}",
+            note="Entrada oriental diurna 0% lácteos ([R2]) libre de Sunomono repetido ([R10-DNA]).",
+            thermo="Servicio en frío a 8°C.",
+            flavor="Lechuga romana, germinado y ajonjolí tostado con aceite de oliva extra virgen.",
+            texture="Crujiente y ligera.",
+            ccp="0% Sunomono clonado de S47 y aceite de oliva en crudo ([R2/R10-DNA]).",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Germinado", 180, "g", CAT_VEG),
+                _ing("Ajonjolí", 24, "g", CAT_FAT),
+                _ing("Vinagre de vino tinto", 18, "ml", CAT_SPICE),
+                _ing("Aceite de oliva", 36, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Trocee la lechuga romana, incorpore el germinado desinfectado y espolvoree el ajonjolí tostado.",
+                "Aliñe en frío con el vinagre de vino tinto, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+        mn=_course(
+            title="Lomos de Sardina del Pacífico Asados a la Plancha en Glaseado Oriental de Salsa de Soya, Ajo Dorado y Nuez de la India con Floretes de Brócoli y Aguacate Hass",
+            technique=f"pacific_grilled_sardines_soy_cashew_broccoli_s{tw}",
+            note="Escuela 6 (Pacífico & Oriente): 800 g de lomos de sardina de alacena ($0) servidos estrictamente en horario diurno de Comida (14:30 hrs [R6]) con glaseado oriental de soya, ajo dorado, nuez de la India, brócoli y aguacate Hass (0% Teppanyaki con morrón).",
+            thermo="Sellado a la plancha a 185°C en aceite de coco neutro.",
+            flavor="Umami marino de sardinas al glaseado de soya y ajo con nuez de la India y aguacate Hass.",
+            texture="Lomos dorados con brócoli firme y nuez crujiente.",
+            ccp="Pescado azul reubicado estrictamente a Comida 14:30 hrs (800 g >= 660 g, $0 stock) y única presencia diaria de aguacate ([R5/R6]).",
+            archetype=f"heptagon_s{tw}_sardinas_plancha_soya_brocoli_oriental",
+            ingredients=[
+                _ing("Sardinas", 800, "g", CAT_PROT),
+                _ing("Brócoli", 450, "g", CAT_VEG),
+                _ing("Aguacate", 1, "piezas", CAT_FAT),
+                _ing("Nuez de la India", 90, "g", CAT_FAT),
+                _ing("Salsa de soya", 30, "ml", CAT_SPICE),
+                _ing("Ajo", 9, "g", CAT_SPICE),
+                _ing("Aceite de coco", 36, "g", CAT_FAT),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Saltee los floretes de brócoli, el ajo laminado y la nuez de la India en la mitad del aceite de coco neutro.",
+                "Ase los lomos de sardina en la plancha caliente con el resto del aceite de coco y la pimienta negra, glasee con la salsa de soya y sirva con láminas de aguacate Hass.",
+            ],
+        ),
+        sd=_course(
+            title="Acelgas de la Granja Salteadas al Wok con Orégano y Aceite de Coco Neutro",
+            technique=f"wok_sauteed_farm_chard_oregano_s{tw}",
+            note="Sexta guarnición vegetal única de Comida ([R4-SIDE] 6/7: acelgas), 0% lácteos ([R2]).",
+            thermo="Salteado rápido al wok a 185°C por 3 minutos.",
+            flavor="Acelgas de la granja con orégano y sal de mar.",
+            texture="Tiernas y brillantes.",
+            ccp="Cero ingredientes fantasma en pasos ([R7-STEPS]).",
+            ingredients=[
+                _ing("Acelgas", 480, "g", CAT_VEG),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Saltee las acelgas de la granja troceadas en el wok caliente con el aceite de coco neutro durante 3 minutos.",
+                "Sazone con el orégano y la sal de mar al servir.",
+            ],
+        ),
+    )
+
+    d5_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Caldo Claro del Pacífico de Fondo de Pollo y Cilantro de la Granja al Aceite de Coco",
+            technique=f"pacific_clear_chicken_cilantro_broth_s{tw}",
+            note="Caldo nocturno ligero 0% lácteos ([R2]) en fondo claro de pollo casero con cilantro de Granja El Herami.",
+            thermo="Hervor suave a 90°C por 6 minutos.",
+            flavor="Fondo claro de pollo perfumado con cilantro de la granja.",
+            texture="Caldo diáfano y reconfortante.",
+            ccp="Única presencia diaria de cilantro ([R4-AROMA]) y cero ingredientes fantasma.",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Cilantro", 24, "g", CAT_VEG),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Caliente el fondo claro de pollo con la sal de mar y el aceite de coco neutro durante 6 minutos.",
+                "Perfume al apagar el fuego con las hojas de cilantro de la granja y sirva caliente.",
+            ],
+        ),
+        mn=_course(
+            title="Cazuela Costera Ligera al Sartén de Lomo de Atún en Agua con Láminas de Calabacita, Cebolla, Emulsión de Mayonesa al Limón Real y Nuez Pecana",
+            technique=f"pacific_coastal_tuna_zucchini_mayo_lemon_skillet_s{tw}",
+            note="Escuela 6 (Costa del Pacífico): 700 g de atún en agua de alacena ($0, completando el vaciado exacto de los 1,400 g en stock) en preparación nocturna ligera con láminas de calabacita, cebolla, mayonesa de alacena ($0) al limón real y nuez pecana (0% pescado azul en Cena).",
+            thermo="Salteado suave de calabacita a 165°C y ligado tibio fuera de hervor.",
+            flavor="Atún ligero con calabacitas tiernas, nota cítrica de limón real, mayonesa y nuez pecana.",
+            texture="Jugoso, suave y de rápida digestión previa al sueño.",
+            ccp="0% pescado azul en Cena ([R6]) y 700 g reales de Atún en agua (>= 660 g, $0 en mercado).",
+            archetype=f"heptagon_s{tw}_atun_costero_calabacita_mayonesa_pacifico",
+            ingredients=[
+                _ing("Atún en agua", 700, "g", CAT_PROT),
+                _ing("Calabacitas", 320, "g", CAT_VEG),
+                _ing("Cebolla", 1, "piezas", CAT_VEG),
+                _ing("Mayonesa", 135, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Aceite de coco", 24, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Saltee las láminas de calabacita y la cebolla fileteada en el aceite de coco neutro con la sal de mar por 4 minutos.",
+                "Incorpore el atún en agua drenado y retire del fuego; envuelva con la mayonesa emulsionada en el jugo de limón real y corone con la nuez pecana tostada.",
+            ],
+        ),
+        sd=_course(
+            title="Tisana Nocturna Oriental de Ajonjolí Dorado, Tomillo y Vainilla (55°C) con 34Plus®",
+            technique=f"toasted_sesame_thyme_vanilla_night_tisane_34plus_s{tw}",
+            serving_temp_c="55°C",
+            note="Preparado funcional nocturno 6/7 (0% Teína, 0% Cúrcuma repetida en el día) a 55°C con ajonjolí y tomillo de alacena ($0) y 34Plus®.",
+            thermo="Infusión tostada y templado a 55°C (<= 58°C).",
+            flavor="Ajonjolí dorado, tomillo suave y vainilla.",
+            texture="Infusión aromática ligera a 55°C.",
+            ccp="Cúrcuma <= 1x/día respetada ([R4-AROMA]) y 34Plus® (30 g) a 55°C.",
+            ingredients=[
+                _ing("Ajonjolí", 36, "g", CAT_FAT),
+                _ing("Tomillo", 2, "g", CAT_SPICE),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+                _ing("Agua purificada", 1080, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el ajonjolí previamente tostado y el tomillo en el agua purificada caliente durante 5 minutos y cuele.",
+                "Atempere a 55°C, agregue el extracto de vainilla y disuelva los 30 g de 34Plus®.",
+            ],
+        ),
+    )
+
+    # =========================================================================
+    # DÍA 6 (SÁBADO 05 DIC) — 🇮🇹 ESCUELA 7: MARE NOSTRUM (TRATTORIA & EGEO)
+    # Vegs: Des(espinacas) | Com(lechuga, calabacitas, champinon) | Cen(acelgas, pepino)
+    # Aromas: Des(limones) | Com(limones, oregano, tomillo) | Cen(comino)
+    # =========================================================================
+    sat_morning_func = (
+        _build_holiday_apple_punch_33plus_course()
+        if tw <= 52
+        else _course(
+            title="Infusión Fría Mediterránea de Zarzamora, Romero de la Granja y Limón Real (6°C) con 33Plus®",
+            technique=f"mediterranean_blackberry_rosemary_chilled_infusion_33plus_s{tw}",
+            serving_temp_c="6°C",
+            note="Preparado funcional matutino 7/7 antioxidante a 6°C con zarzamora, romero de la granja y 33Plus®.",
+            thermo="Infusión previa enfriada a 6°C.",
+            flavor="Zarzamora, romero de la granja y limón real.",
+            texture="Infusión cristalina con bayas maceradas a 6°C.",
+            ccp="Integrar 33Plus® (30 g) en frío.",
+            ingredients=[
+                _ing("Zarzamora", 120, "g", CAT_FRUIT),
+                _ing("Limones", 30, "g", CAT_VEG),
+                _ing("Romero", 4, "g", CAT_VEG),
+                _ing("Agua purificada", 840, "ml", CAT_SPICE),
+                _ing("33Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el romero de la granja en 120 ml de agua purificada caliente, cuele y enfríe con el resto del agua helada.",
+                "Macere ligeramente la zarzamora con el jugo de limón real, disuelva los 30 g de 33Plus® y sirva a 6°C.",
+            ],
+        )
+    )
+
+    d6_b = _dyn_meal(
+        "Desayuno", "08:30",
+        st=_course(
+            title="Macerado Mediterráneo de Fresas a la Vainilla con Semillas y Nueces Mixtas, Nuez de la India y Nuez Pecana",
+            technique=f"mare_nostrum_vanilla_strawberry_maceration_s{tw}",
+            note="Entrada matutina 0% lácteos ([R4.6]) con fresas a la vainilla y mezcla de nueces.",
+            thermo="Servicio en frío a 6°C.",
+            flavor="Fresas a la vainilla con nuez pecana y nuez de la India.",
+            texture="Jugoso y crujiente.",
+            ccp="Cero lácteos ([R4.6]).",
+            ingredients=[
+                _ing("Fresas", 180, "g", CAT_FRUIT),
+                _ing("Semillas y nueces mixtas", 90, "g", CAT_FAT),
+                _ing("Nuez de la India", 60, "g", CAT_FAT),
+                _ing("Nuez pecana", 60, "g", CAT_FAT),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+            ],
+            steps=[
+                "Perfume las fresas troceadas en frío con el extracto de vainilla.",
+                "Distribuya las semillas y nueces mixtas, la nuez de la India y la nuez pecana de la granja.",
+            ],
+        ),
+        mn=_course(
+            title="Torta Rústica Toscana de la Trattoria al Sartén de Huevos Batidos con Espinacas Salteadas, Crema Ácida, Queso Manchego, Semillas Mixtas y Mantequilla",
+            technique=f"trattoria_tuscan_spinach_sour_cream_manchego_egg_torta_s{tw}",
+            note="Escuela 7 (Mare Nostrum): reemplaza Uova in Purgatorio de S47 por torta rústica toscana al sartén de 18 huevos batidos con espinacas en mantequilla, crema ácida, semillas mixtas y queso manchego.",
+            thermo="Cuajado suave al sartén tapado a 155°C por 7 minutos.",
+            flavor="Espinacas a la mantequilla con crema ácida, semillas mixtas y queso manchego fundido.",
+            texture="Torta esponjosa de huevo con corazón cremoso y superficie dorada.",
+            ccp="0% Uova in Purgatorio clonado de S47 ([R10-DNA]) y 18 huevos exactos ([R5/R12]).",
+            archetype=f"heptagon_s{tw}_huevo_torta_toscana_espinaca_trattoria",
+            ingredients=[
+                _ing("Huevo", 18, "piezas", CAT_PROT),
+                _ing("Espinacas", 300, "g", CAT_VEG),
+                _ing("Crema ácida", 180, "g", CAT_DAIRY),
+                _ing("Queso manchego", 120, "g", CAT_DAIRY),
+                _ing("Semillas y nueces mixtas", 60, "g", CAT_FAT),
+                _ing("Mantequilla", 48, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Saltee las espinacas con el ajo picado en la mitad de la mantequilla.",
+                "Bata los 18 huevos con la crema ácida, la sal de mar y la pimienta negra, viértalos en sartén amplia con el resto de la mantequilla sobre las espinacas, cubra con el queso manchego y las semillas y nueces mixtas, y cocine tapado a fuego suave hasta fundir.",
+            ],
+        ),
+        sd=sat_morning_func,
+    )
+
+    d6_l = _dyn_meal(
+        "Comida", "14:30",
+        st=_course(
+            title="Ensalada Mare Nostrum de Lechuga Romana, Aceitunas Manzanilla, Nuez Pecana y Limón Real al Aceite de Oliva",
+            technique=f"mare_nostrum_romaine_olive_pecan_salad_s{tw}",
+            note="Ensalada verde obligatoria para plato denso de carne molida ([R2]), empleando aceitunas manzanilla de alacena y nuez pecana de Granja El Herami ($0).",
+            thermo="Servicio en frío a 8°C.",
+            flavor="Lechuga romana, aceitunas manzanilla, nuez pecana y limón real.",
+            texture="Crujiente y mediterránea.",
+            ccp="Cero lácteos ni mantequilla en entrada ([R2]) y cero ingredientes fantasma ([R7-STEPS]).",
+            ingredients=[
+                _ing("Lechuga", 1, "piezas", CAT_VEG),
+                _ing("Aceitunas manzanilla", 55, "g", CAT_SPICE),
+                _ing("Nuez pecana", 90, "g", CAT_FAT),
+                _ing("Limones", 48, "g", CAT_VEG),
+                _ing("Aceite de oliva", 54, "ml", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Trocee la lechuga romana y dispóngala en tazones fríos con las aceitunas manzanilla y la nuez pecana tostada.",
+                "Aliñe al servir con el jugo de limón real, el aceite de oliva extra virgen y la sal de mar.",
+            ],
+        ),
+        mn=_course(
+            title="Moussaka Griega al Horno en Capas de Calabacitas Asadas, Ragú de Carne Molida de Res al Ajo, Canela y Orégano, y Gratinado de Yogur Griego, Queso Cottage, Queso Manchego y Queso Parmesano",
+            technique=f"greek_baked_zucchini_beef_moussaka_s{tw}",
+            note="Escuela 7 (Islas Griegas): elevada a 720 g reales de carne molida de res (>= 660 g), eliminando las hojas de laurel sin stock y agotando al 100% los 50 g restantes de queso parmesano de alacena ($0).",
+            thermo="Asado previo de calabacitas y gratinado al horno a 190°C por 12 minutos.",
+            flavor="Ragú helénico especiado con canela y orégano bajo cubierta dorada de yogur griego, cottage, manchego y parmesano.",
+            texture="Capas firmes de calabacita y carne con gratinado cremoso.",
+            ccp="720 g reales de Carne molida (>= 660 g), 0 g de hojas de laurel y única presencia diaria de orégano.",
+            archetype="res_moussaka_griega_horno",
+            ingredients=[
+                _ing("Carne molida", 720, "g", CAT_PROT),
+                _ing("Calabacitas", 320, "g", CAT_VEG),
+                _ing("Yogur griego", 360, "g", CAT_DAIRY),
+                _ing("Queso cottage", 240, "g", CAT_DAIRY),
+                _ing("Queso manchego", 120, "g", CAT_DAIRY),
+                _ing("Queso parmesano", 50, "g", CAT_DAIRY),
+                _ing("Cebolla", 1, "piezas", CAT_VEG),
+                _ing("Aceite de coco", 42, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Canela molida", 3, "g", CAT_SPICE),
+                _ing("Orégano", 3, "g", CAT_SPICE),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                cottage_step,
+                "Ase las calabacitas en láminas longitudinales y cocine el ragú de carne molida en el aceite de coco neutro con la cebolla, el ajo picado, la canela molida, el orégano, la sal de mar y la pimienta negra.",
+                "Arme capas alternadas de calabacita y ragú, cubra con la mezcla de yogur griego, la pasta tersa de queso cottage, el queso manchego y el queso parmesano, y gratine al horno.",
+            ],
+        ),
+        sd=_course(
+            title="Champiñones Silvestres Salteados al Ajillo con Ajo Laminado, Tomillo y Aceite de Coco Neutro",
+            technique=f"garlic_thyme_sauteed_mushrooms_coconut_s{tw}",
+            note="Séptima guarnición vegetal única de Comida ([R4-SIDE] 7/7: champiñones), 0% lácteos ni mantequilla ([R2]).",
+            thermo="Salteado a fuego vivo a 185°C por 5 minutos.",
+            flavor="Champiñones al ajillo con tomillo de alacena.",
+            texture="Carnosos y dorados.",
+            ccp="Cero lácteos ni mantequilla ([R2]) y tomillo total semanal = 8 g exactos = 100% cubierto en alacena ($0).",
+            ingredients=[
+                _ing("Champiñón", 300, "g", CAT_VEG),
+                _ing("Ajo", 18, "g", CAT_SPICE),
+                _ing("Tomillo", 3, "g", CAT_SPICE),
+                _ing("Aceite de coco", 36, "g", CAT_FAT),
+                _ing("Sal con ajo", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Dore el ajo laminado en el aceite de coco neutro, incorpore los champiñones fileteados y saltee a fuego vivo.",
+                "Sazone con la sal con ajo y el tomillo, y sirva caliente.",
+            ],
+        ),
+    )
+
+    d6_d = _dyn_meal(
+        "Cena", "20:00",
+        st=_course(
+            title="Caldo Claro de la Trattoria de Fondo de Pollo con Hojas de Acelgas de la Granja al Aceite de Coco",
+            technique=f"trattoria_clear_chicken_chard_broth_s{tw}",
+            note="Consomé nocturno mediterráneo 0% lácteos ([R2]) con acelgas de Granja El Herami.",
+            thermo="Hervor suave a 90°C por 4 minutos.",
+            flavor="Fondo claro de pollo casero con acelgas tiernas.",
+            texture="Ligero y reconfortante.",
+            ccp="Cero ingredientes fantasma en pasos ([R7-STEPS]).",
+            ingredients=[
+                _ing("Fondo claro de pollo", 900, "ml", CAT_SPICE),
+                _ing("Acelgas", 300, "g", CAT_VEG),
+                _ing("Aceite de coco", 36, "g", CAT_FAT),
+                _ing("Sal de mar", 6, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Hierva suavemente el fondo claro de pollo con la sal de mar e incorpore las hojas de acelga de la granja durante 2 minutos.",
+                "Integre el aceite de coco neutro al apagar el fuego y sirva caliente.",
+            ],
+        ),
+        mn=_course(
+            title="Shawarma Griego de Fajitas de Pechuga de Pollo al Ajo y Comino con Salsa Tzatziki de Yogur Griego, Pepino y Nuez de la India",
+            technique=f"greek_chicken_shawarma_tzatziki_cashew_s{tw}",
+            note="Escuela 7 (Mare Nostrum): 720 g de fajitas de pechuga de pollo marinadas con ajo y comino a la plancha, acompañadas de salsa tzatziki de yogur griego, pepino y nuez de la India tostada.",
+            thermo="Asado en plancha a 185°C y salsa tzatziki en frío a 8°C.",
+            flavor="Especiado griego de ajo y comino con frescura de yogur griego y pepino.",
+            texture="Pollo dorado con salsa cremosa y crocancia de nuez de la India.",
+            ccp="720 g reales de Pechuga de pollo (>= 660 g) y cero ingredientes fantasma en pasos ([R7-STEPS]).",
+            archetype="pavo_shawarma_griego_tzatziki",
+            ingredients=[
+                _ing("Pechuga de pollo", 720, "g", CAT_PROT),
+                _ing("Yogur griego", 300, "g", CAT_DAIRY),
+                _ing("Pepino", 360, "g", CAT_VEG),
+                _ing("Nuez de la India", 120, "g", CAT_FAT),
+                _ing("Aceite de oliva", 36, "ml", CAT_FAT),
+                _ing("Aceite de coco", 48, "g", CAT_FAT),
+                _ing("Ajo", 6, "g", CAT_SPICE),
+                _ing("Comino", 3, "g", CAT_SPICE),
+                _ing("Sal con ajo", 6, "g", CAT_SPICE),
+                _ing("Pimienta negra", 3, "g", CAT_SPICE),
+            ],
+            steps=[
+                "Marine las fajitas de pechuga de pollo con el ajo picado, el comino, la sal con ajo, la pimienta negra y el aceite de coco neutro, y áselas en plancha caliente.",
+                "Mezcle en frío fuera del fuego el yogur griego con el pepino en dados finos y el aceite de oliva extra virgen, y sirva acompañando el shawarma caliente coronado con la nuez de la India tostada picada.",
+            ],
+        ),
+        sd=_course(
+            title="Tisana Nocturna Dorada de Coco Rallado Infusionado, Hierbas Finas, Clavo de Olor y Vainilla (54°C) con 34Plus®",
+            technique=f"infused_coconut_fine_herbs_clove_night_tisane_34plus_s{tw}",
+            serving_temp_c="54°C",
+            note="Preparado funcional nocturno 7/7 (0% Teína, 0% Manzanilla repetida) a 54°C aprovechando coco rallado y hierbas finas de alacena ($0) con 34Plus®.",
+            thermo="Infusión aromática filtrada y templada a 54°C (<= 58°C).",
+            flavor="Notas suaves de coco tostado, hierbas finas, clavo de olor y vainilla.",
+            texture="Infusión sedante limpia a 54°C.",
+            ccp="0% Manzanilla saturada ([R10-FUNC-DNA]) y 34Plus® (30 g) integrado a 54°C.",
+            ingredients=[
+                _ing("Coco rallado", 48, "g", CAT_FAT),
+                _ing("Hierbas finas", 2, "g", CAT_SPICE),
+                _ing("Clavo de olor", 2, "g", CAT_SPICE),
+                _ing("Extracto de vainilla", 6, "ml", CAT_SPICE),
+                _ing("Agua purificada", 1080, "ml", CAT_SPICE),
+                _ing("34Plus®", 30, "g", CAT_SUPP),
+            ],
+            steps=[
+                "Infusione el coco rallado ligeramente tostado junto con las hierbas finas y el clavo de olor en el agua purificada caliente por 5 minutos, cuele y atempere a 54°C.",
+                "Incorpore el extracto de vainilla y disuelva los 30 g de 34Plus®.",
+            ],
+        ),
+    )
+
+    all_day_meals = [
+        [d0_b, d0_l, d0_d],
+        [d1_b, d1_l, d1_d],
+        [d2_b, d2_l, d2_d],
+        [d3_b, d3_l, d3_d],
+        [d4_b, d4_l, d4_d],
+        [d5_b, d5_l, d5_d],
+        [d6_b, d6_l, d6_d],
+    ]
+    school_keys = list(SEVEN_CULINARY_SCHOOLS.keys())
+    days_out: List[Dict[str, Any]] = []
+    for idx, entry in enumerate(day_entries):
+        s_key = school_keys[idx % 7]
+        sc = SEVEN_CULINARY_SCHOOLS[s_key]
+        days_out.append({
+            "day": entry["day"],
+            "day_num": entry["day_num"],
+            "date_str": entry["date_str"],
+            "iso_date": entry["iso_date"],
+            "full_date_title": entry["full_date_title"],
+            "date_full": entry["date_full"],
+            "culinary_school_id": s_key,
+            "culinary_school_name": sc["name"],
+            "meals": all_day_meals[idx],
+        })
+    return days_out
 
 
 def generate_week_with_tilo_cortex(
@@ -10749,6 +12378,8 @@ def generate_week_with_tilo_cortex(
 
     if tw <= 44:
         days_list = _build_cycle_d_canonical_days(meta["day_entries"])
+    elif cycle_id == "A" and tw >= 49:
+        days_list = _build_heptagon_cycle_a_s49_surgical_days(meta["day_entries"], tw)
     elif cycle_id == "A":
         days_list = _build_heptagon_cycle_a_days(meta["day_entries"], tw)
     elif cycle_id == "B":
@@ -10758,7 +12389,7 @@ def generate_week_with_tilo_cortex(
     else:
         days_list = _build_heptagon_cycle_d_days(meta["day_entries"], tw)
 
-    if tw >= 48:
+    if tw >= 48 and not (cycle_id == "A" and tw >= 49):
         days_list = _apply_future_heptagon_cycle_adjustments(days_list, cycle_id, tw)
         days_list = _enforce_egm_v18_future_week_compliance(
             days_list,
@@ -10767,6 +12398,43 @@ def generate_week_with_tilo_cortex(
             quarantine_items=eff_quarantine,
             deleted_pantry_items=eff_del_pantry,
         )
+    elif cycle_id == "A" and tw >= 49 and (eff_quarantine or eff_del_pantry):
+        # Aplicar únicamente salvaguarda dinámica de cuarentena/eliminados y recálculo bromatológico si el usuario da de baja un insumo futuro
+        from app.services.menu_hard_gate_auditor import _strip_accents as _sa_q
+        from app.services.nutrition_engine import compute_meal_bromatological_macros as _cmb
+        q_s = {_sa_q(x) for x in (eff_quarantine or []) if str(x).strip()}
+        d_s = {_sa_q(x) for x in (eff_del_pantry or []) if str(x).strip()}
+        for _d in days_list:
+            for _m in _d["meals"]:
+                mutated = False
+                for _rk, _nk in (("starter", "starter_name"), ("main", "main_dish_name"), ("side", "side_dish_name")):
+                    for _i in _m[_rk]["ingredients"]:
+                        _inm = _sa_q(_i.get("name", ""))
+                        if _inm in q_s or _inm in d_s:
+                            mutated = True
+                            if _i.get("category") == CAT_PROT:
+                                _i["name"] = "Pechuga de pavo"
+                            elif _i.get("category") == CAT_DAIRY:
+                                _i["name"] = "Queso cottage"
+                            elif _i.get("category") == CAT_FRUIT:
+                                _i["name"] = "Fresas"
+                            elif _i.get("category") == CAT_VEG:
+                                _i["name"] = "Calabacitas"
+                            else:
+                                _i["name"] = "Sal de mar"
+                                _i["amount"] = 6
+                                _i["per_guest"] = 1
+                                _i["unit"] = "g"
+                    _m[_nk] = _m[_rk]["title"]
+                if mutated:
+                    _mac = _cmb(_m, diners=6)
+                    _m["fat_g"] = _mac["fat_g"]
+                    _m["protein_g"] = _mac["protein_g"]
+                    _m["net_carbs_g"] = _mac["net_carbs_g"]
+                    _m["fiber_g"] = _mac["fiber_g"]
+                    _m["starter_recipe"] = build_cook_mode_typed_recipe(_m["starter"])
+                    _m["main_recipe"] = build_cook_mode_typed_recipe(_m["main"])
+                    _m["side_recipe"] = build_cook_mode_typed_recipe(_m["side"])
 
     # Resolver automáticamente ventana móvil de 3 semanas previas (N-3, N-2, N-1) cuando no se inyecta completa
     resolved_history: List[Dict[str, Any]] = list(history_weeks or [])

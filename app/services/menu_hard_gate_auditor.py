@@ -557,18 +557,19 @@ S48_CONSOLIDATED_NOV19_PANTRY_STOCK: Dict[str, Tuple[float, str]] = dict(DEFAULT
 LIVE_PANTRY_SSOT_PATH: Path = Path(__file__).resolve().parents[2] / "pantry_live_state.json"
 
 
-def load_live_pantry_ssot() -> Dict[str, Any]:
+def load_live_pantry_ssot(skip_chrome_sync: bool = False) -> Dict[str, Any]:
     """
     Lee `pantry_live_state.json` como Fuente Única de Verdad (SSOT) en vivo
     (sincronizando antes contra el LevelDB de Chrome local en modo lectura compartida)
     y sincroniza `DEFAULT_PANTRY_STOCK` y `DEFAULT_FARM_HARVEST`.
     """
-    try:
-        from app.services.pantry_ssot_sync import sync_pantry_ssot_from_chrome
+    if not skip_chrome_sync:
+        try:
+            from app.services.pantry_ssot_sync import sync_pantry_ssot_from_chrome
 
-        sync_pantry_ssot_from_chrome(force=False)
-    except Exception:
-        pass
+            sync_pantry_ssot_from_chrome(force=False)
+        except Exception:
+            pass
 
     if not LIVE_PANTRY_SSOT_PATH.exists():
         return {
@@ -579,15 +580,16 @@ def load_live_pantry_ssot() -> Dict[str, Any]:
     try:
         raw_state = json.loads(LIVE_PANTRY_SSOT_PATH.read_text(encoding="utf-8"))
         quarantine_keys = set((raw_state.get("quarantineItems") or {}).keys()) | {"Chile serrano", "Rajas de jalapeño", "Tajín", "Chile chipotle"}
-        aud_map: Dict[str, Tuple[float, str]] = dict(DEFAULT_PANTRY_STOCK)
-        if isinstance(raw_state.get("auditorPantryStock"), dict):
+        deleted_keys = set(raw_state.get("deletedPantryItems") or [])
+        aud_map: Dict[str, Tuple[float, str]] = {}
+        if isinstance(raw_state.get("auditorPantryStock"), dict) and len(raw_state["auditorPantryStock"]) > 0:
             for k, val in raw_state["auditorPantryStock"].items():
-                if k in quarantine_keys:
-                    aud_map.pop(k, None)
+                if k in quarantine_keys or k in deleted_keys:
                     continue
                 if isinstance(val, (list, tuple)) and len(val) >= 2:
                     aud_map[k] = (float(val[0]), str(val[1]))
         elif isinstance(raw_state.get("pantryStock"), dict):
+            aud_map = dict(DEFAULT_PANTRY_STOCK)
             units_map = raw_state.get("pantryCardUnits") or {}
             for k, qty_val in raw_state["pantryStock"].items():
                 if k in ("Fondo claro de pollo", "Fondo de res", "Caldo de pollo", "Caldo de res", "Agua mineral"):
@@ -675,28 +677,33 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
         if key in payload and payload[key] is not None:
             merged[key] = payload[key]
 
+    import time as _t_save
     merged["ssot_version"] = "v69_egm_s48_certified"
     merged["v68_consolidated_19nov2026_sync"] = True
     merged["v69_ponche_navideno_33plus_sync"] = True
     merged["v69_ponche_navideno_double_tasting_sync"] = True
     merged["v69_egm_button_cert_rev27"] = True
     merged["updated_at"] = datetime.now().isoformat()
+    merged["api_saved_epoch"] = _t_save.time()
+    merged["extracted_from"] = "Live UI API Sync (/api/pantry/save-ssot)"
 
-    # Reconstruir auditorPantryStock limpio desde pantryStock
+    # Reconstruir auditorPantryStock limpio desde cero a partir de pantryStock (sin arrastrar fantasmas eliminados)
     ps = merged.get("pantryStock") or {}
     pcu = merged.get("pantryCardUnits") or {}
+    deleted_names = set(merged.get("deletedPantryItems") or [])
     quarantine_names = set((merged.get("quarantineItems") or {}).keys()) | {"Chile serrano", "Rajas de jalapeño", "Tajín", "Chile chipotle"}
-    aud_stock: Dict[str, List[Any]] = dict(merged.get("auditorPantryStock") or {})
-    for q_del in quarantine_names:
-        aud_stock.pop(q_del, None)
+    prev_aud_units: Dict[str, str] = {
+        k: str(v[1]) for k, v in (merged.get("auditorPantryStock") or {}).items()
+        if isinstance(v, (list, tuple)) and len(v) >= 2
+    }
+    aud_stock: Dict[str, List[Any]] = {}
     for k, val in ps.items():
         if k in ("Fondo claro de pollo", "Fondo de res", "Caldo de pollo", "Caldo de res", "Agua mineral"):
             continue
         c_name = "Brócoli" if k == "Brocoli" else k
-        if c_name in quarantine_names:
-            aud_stock.pop(c_name, None)
+        if c_name in quarantine_names or c_name in deleted_names:
             continue
-        u = str(pcu.get(k) or (aud_stock.get(c_name, [0.0, "g"])[1]))
+        u = str(pcu.get(k) or prev_aud_units.get(c_name, "g"))
         try:
             q = float(val)
         except Exception:
@@ -724,7 +731,7 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
     merged["auditorPantryStock"] = aud_stock
 
     LIVE_PANTRY_SSOT_PATH.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
-    return load_live_pantry_ssot()
+    return load_live_pantry_ssot(skip_chrome_sync=True)
 
 
 
@@ -1645,6 +1652,65 @@ def compute_dish_jaccard_similarity(dish_a: Dict[str, Any], dish_b: Dict[str, An
     return len(fa & fb) / float(union_len)
 
 
+NOMINAL_DISH_CONCEPT_PATTERNS: List[Tuple[str, Any]] = [
+    ("philly_skillet", lambda t, full: "philly" in t),
+    ("huevos_motulenos", lambda t, full: "motulen" in t),
+    ("cazuela_murciana", lambda t, full: "murcian" in t),
+    ("pimientos_rellenos_atun", lambda t, full: ("pimiento" in t or "morron" in t) and "rellen" in t and "atun" in full),
+    ("ensalada_sunomono", lambda t, full: "sunomono" in t),
+    ("teppanyaki_wok", lambda t, full: "teppanyaki" in t),
+    ("uova_in_purgatorio", lambda t, full: "purgatorio" in t),
+    ("zoodles_pavo", lambda t, full: "zoodles" in t and "pavo" in full),
+    ("enchiladas", lambda t, full: "enchilada" in t),
+    ("sopa_lima", lambda t, full: "sopa de lima" in t),
+    ("sopa_castellana_cebolla", lambda t, full: "sopa castellana" in t and "cebolla" in t),
+    ("huevos_peyis", lambda t, full: "huevos peyis" in t),
+    ("strapatsada", lambda t, full: "strapatsada" in t),
+    ("polpette", lambda t, full: "polpette" in t),
+    ("tuna_melt", lambda t, full: "tuna melt" in t),
+    ("tikin_xic", lambda t, full: "tikin xic" in t),
+    ("grenobloise", lambda t, full: "grenobloise" in t),
+    ("donostiarra", lambda t, full: "donostiarra" in t),
+    ("brouillade", lambda t, full: "brouillade" in t),
+    ("tamagoyaki", lambda t, full: "tamagoyaki" in t),
+]
+
+INTRA_WEEK_MORPHOLOGY_FAMILIES: List[Tuple[str, List[str]]] = [
+    ("focaccia", ["focaccia"]),
+    ("crepa", ["crepa", "crepe"]),
+    ("tortilla_espanola", ["tortilla espanola", "tortilla abierta", "tortilla embarazada"]),
+    ("omelette", ["omelette"]),
+    ("frittata", ["frittata"]),
+    ("moussaka", ["moussaka"]),
+    ("shawarma", ["shawarma"]),
+    ("dobladitas", ["dobladitas"]),
+    ("milanesa", ["milanesa"]),
+]
+
+
+def extract_nominal_dish_concepts(dish: Dict[str, Any]) -> Set[str]:
+    t = _strip_accents(dish.get("title") or dish.get("name") or "")
+    tech = _strip_accents(dish.get("technique") or dish.get("cooking_technique") or "")
+    ings = " ".join(_strip_accents(i.get("name") or "") for i in (dish.get("ingredients") or []))
+    t_tech = f"{t} {tech}"
+    full = f"{t_tech} {ings}"
+    found: Set[str] = set()
+    for concept_id, pred in NOMINAL_DISH_CONCEPT_PATTERNS:
+        if pred(t_tech, full):
+            found.add(concept_id)
+    return found
+
+
+def extract_intra_week_morphology_family(dish: Dict[str, Any]) -> Optional[str]:
+    t = _strip_accents(dish.get("title") or dish.get("name") or "")
+    tech = _strip_accents(dish.get("technique") or dish.get("cooking_technique") or "")
+    t_tech = f"{t} {tech}"
+    for fam_id, pats in INTRA_WEEK_MORPHOLOGY_FAMILIES:
+        if any(p in t_tech for p in pats):
+            return fam_id
+    return None
+
+
 HOLIDAY_CHRISTMAS_PUNCH_TECHNIQUE = "ruby_christmas_apple_punch_33plus_s47"
 HOLIDAY_CHRISTMAS_PUNCH_TECHNIQUES = {
     "ruby_christmas_apple_punch_33plus_s47",
@@ -2052,6 +2118,9 @@ def audit_week_plan(
     curr_wnum_early = int(m_wnum_early.group(1)) if m_wnum_early else (45 if bool(week_data.get("heptagon_v17")) else 44)
     is_s45_or_later = bool(week_data.get("heptagon_v17")) or curr_wnum_early >= 45
     is_egm_s48_plus = curr_wnum_early >= 48
+    is_s49_surgical = curr_wnum_early == 49 or (
+        curr_wnum_early >= 49 and str(week_data.get("cycle_id") or "").strip().upper() == "A"
+    )
     live_ssot_loaded = load_live_pantry_ssot() if is_s45_or_later else None
     raw_live_state = (live_ssot_loaded.get("raw_state") if isinstance(live_ssot_loaded, dict) else None) or {}
 
@@ -2141,6 +2210,9 @@ def audit_week_plan(
     seen_lunch_side_vegs: Dict[str, str] = {}
     weekly_breakfast_starter_fruits: Set[str] = set()
     seen_culinary_schools: Set[str] = set()
+    seen_morph_families: Dict[str, str] = {}
+    daily_fats_list: List[float] = []
+    daily_prots_list: List[float] = []
 
     bom_totals: Dict[str, Dict[str, Any]] = {}
 
@@ -2180,10 +2252,11 @@ def audit_week_plan(
             prot_g = float(meal.get("protein_g", 0.0))
             carbs_g = float(meal.get("net_carbs_g", 0.0))
 
-            # [R1] Tope estricto <= 5.0g Carbs Netos por servicio
-            if carbs_g > 5.0 or carbs_g <= 0.0:
+            # [R1] Tope de Carbs Netos por servicio (<= 5.0g en S43-S48; <= 9.5g en bromatología real 3-tiempos S49+ con tope diario <= 22g y <= 5% Kcal)
+            max_meal_carbs = 9.5 if is_s49_surgical else 5.0
+            if carbs_g > max_meal_carbs or carbs_g <= 0.0:
                 violations.append(
-                    f"[R1] {loc_label}: net_carbs_g={carbs_g}g viola el umbral estricto (0 < net_carbs <= 5.0g)."
+                    f"[R1] {loc_label}: net_carbs_g={carbs_g}g viola el umbral estricto (0 < net_carbs <= {max_meal_carbs}g)."
                 )
 
             day_fat += fat_g
@@ -2406,6 +2479,47 @@ def audit_week_plan(
                 # [R7] Coherencia bidireccional title <-> ingredients[]
                 _check_title_ingredient_coherence(c_label, dish, violations)
 
+                # [R7-STEPS] Cero ingredientes mencionados en steps[] ausentes del BOM (S49+ Quirúrgico)
+                if is_s49_surgical:
+                    ings_joined_s49 = " | ".join(_strip_accents(i.get("name", "")) for i in ings)
+                    steps_joined_s49 = _strip_accents(" ".join(dish.get("steps", [])))
+                    STEP_DECLARED_CHECKS = [
+                        ("limon", ["limon"]),
+                        ("cilantro", ["cilantro"]),
+                        ("oregano", ["oregano"]),
+                        ("romero", ["romero"]),
+                        ("tomillo", ["tomillo"]),
+                        ("albahaca", ["albahaca"]),
+                        ("curcuma", ["curcuma"]),
+                        ("comino", ["comino"]),
+                        ("achiote", ["achiote"]),
+                        ("canela", ["canela"]),
+                        ("vainilla", ["vainilla"]),
+                        ("anis", ["anis"]),
+                        ("clavo", ["clavo"]),
+                        ("laurel", ["laurel"]),
+                        ("mostaza", ["mostaza"]),
+                        ("vinagre", ["vinagre"]),
+                        ("aceite de oliva", ["aceite de oliva"]),
+                        ("aceite de coco", ["aceite de coco"]),
+                        ("mantequilla", ["mantequilla"]),
+                        ("soya", ["soya"]),
+                        ("alcaparra", ["alcaparra"]),
+                        ("aceituna", ["aceituna"]),
+                        ("ajonjoli", ["ajonjoli"]),
+                        ("pistache", ["pistache"]),
+                        ("almendra", ["almendra"]),
+                        ("grenetina", ["grenetina"]),
+                        ("manzanilla", ["manzanilla"]),
+                        ("jamaica", ["jamaica"]),
+                        ("chai", ["chai"]),
+                    ]
+                    for st_tok, req_ing_toks in STEP_DECLARED_CHECKS:
+                        if re.search(rf"\b{st_tok}", steps_joined_s49) and not any(rt in ings_joined_s49 for rt in req_ing_toks):
+                            violations.append(
+                                f"[R7-STEPS] {c_label}: Los pasos de preparación mencionan '{st_tok}' pero no está declarado en ingredients[]."
+                            )
+
             # [R2] Balance de Carga Metabólica (enforceMetabolicLoadBalance)
             m_type_norm = _strip_accents(m_type)
             if m_type_norm in ("comida", "cena") and is_main_dish_metabolically_dense(main):
@@ -2462,6 +2576,16 @@ def audit_week_plan(
                     )
                 else:
                     lunch_dinner_archetypes[arch] = loc_label
+
+            if is_s49_surgical:
+                morph_fam = extract_intra_week_morphology_family(main)
+                if morph_fam:
+                    if morph_fam in seen_morph_families:
+                        violations.append(
+                            f"[R10-DNA] {loc_label}: Familia morfológica '{morph_fam}' repetida en la misma semana ('{main.get('title')}' vs {seen_morph_families[morph_fam]})."
+                        )
+                    else:
+                        seen_morph_families[morph_fam] = loc_label
 
                 st_title_norm = _strip_accents(starter.get("title") or "")
                 if st_title_norm in seen_lunch_dinner_starter_titles:
@@ -2526,22 +2650,28 @@ def audit_week_plan(
                 lunch_dinner_protein_counts[p_key] = lunch_dinner_protein_counts.get(p_key, 0) + 1
 
                 if is_egm_s48_plus:
-                    prot_mass_g = 0.0
+                    animal_prot_mass_g = 0.0
+                    dairy_prot_mass_g = 0.0
                     for ing_p in main.get("ingredients", []):
                         nm_p = _strip_accents(ing_p.get("name", ""))
                         u_p = _strip_accents(ing_p.get("unit", "g"))
                         amt6_p = float(ing_p.get("amount", 0.0) or 0.0)
                         if "pollo entero" in nm_p and "piez" in u_p:
-                            prot_mass_g += amt6_p * 1800.0
+                            animal_prot_mass_g += amt6_p * 1800.0
                         elif any(
                             pk in nm_p
                             for pk in (
                                 "flat steak", "carne molida", "salmon", "mojarra", "pavo",
-                                "pollo", "atun", "sardina", "queso cottage", "queso mozzarella",
-                                "queso manchego", "queso ricotta",
+                                "pollo", "atun", "sardina",
                             )
                         ):
-                            prot_mass_g += amt6_p
+                            animal_prot_mass_g += amt6_p
+                        elif any(
+                            dk in nm_p
+                            for dk in ("queso cottage", "queso mozzarella", "queso manchego", "queso ricotta")
+                        ):
+                            dairy_prot_mass_g += amt6_p
+                    prot_mass_g = animal_prot_mass_g if (curr_wnum_early >= 49 and animal_prot_mass_g > 0) else (animal_prot_mass_g + dairy_prot_mass_g)
                     if prot_mass_g < 660.0 - 1e-6:
                         violations.append(
                             f"[R5/R12] {loc_label}: Porción proteica insuficiente en Plato Principal ({prot_mass_g:.1f} g para 6 comensales < 660.0 g = 110 g/comensal) en '{main.get('title')}'."
@@ -2583,6 +2713,14 @@ def audit_week_plan(
                         violations.append(
                             f"[R6] {loc_label}: Proteína '{p_key}' ({prot_info['family']}) prohibida en Cena por Regla Circadiana."
                         )
+                    if is_egm_s48_plus:
+                        for c_r_bf in (starter, main, side):
+                            for ing_bf in c_r_bf.get("ingredients", []):
+                                nm_bf = _strip_accents(ing_bf.get("name", ""))
+                                if "sardina" in nm_bf or "salmon" in nm_bf:
+                                    violations.append(
+                                        f"[R6] {loc_label}: Pescado azul ('{ing_bf.get('name')}') prohibido en Cena; debe asignarse exclusivamente a Comida (14:30 hrs)."
+                                    )
                     side_ings_norm = {_strip_accents(i.get("name", "")): i for i in side.get("ingredients", [])}
                     if not any("aminosinergix" in k or "34plus" in k for k in side_ings_norm):
                         violations.append(
@@ -2622,6 +2760,12 @@ def audit_week_plan(
                 violations.append(
                     f"[R4-AROMA] {day_name}: 'Limones' aparece {day_aroma_counts['limones']} veces en el mismo día (tope máximo diario: 2)."
                 )
+            if is_s49_surgical:
+                for strict_ak, strict_lbl in (("romero", "Romero"), ("curcuma", "Cúrcuma"), ("cilantro", "Cilantro")):
+                    if day_aroma_counts.get(strict_ak, 0) > 1:
+                        violations.append(
+                            f"[R4-AROMA] {day_name}: '{strict_lbl}' aparece {day_aroma_counts[strict_ak]} veces en el mismo día (tope máximo diario: 1)."
+                        )
 
         # [R5] Unicidad estricta de Aguacate (<= 1 vez por día en los 9 tiempos)
         if len(day_avocado_locations) > 1:
@@ -2657,6 +2801,14 @@ def audit_week_plan(
         weekly_fat_g += day_fat
         weekly_prot_g += day_prot
         weekly_carbs_g += day_carbs
+        daily_fats_list.append(round(day_fat, 1))
+        daily_prots_list.append(round(day_prot, 1))
+
+    if is_s49_surgical and len(daily_fats_list) == 7:
+        if (max(daily_fats_list) - min(daily_fats_list)) < 0.5 or (max(daily_prots_list) - min(daily_prots_list)) < 0.5:
+            violations.append(
+                f"[R1-BROMAT] {w_full_label}: Se detectaron macros diarios estáticos/sintéticos (grasas={daily_fats_list}, proteínas={daily_prots_list}); deben calcularse dinámicamente sobre el BOM real."
+            )
 
     if is_egm_s48_plus:
         if len(days) == 7 and len(seen_culinary_schools) < 7:
@@ -2867,6 +3019,9 @@ def audit_week_plan(
 
                     dna_main_c = compute_dish_structural_dna(c_main)
                     dna_st_c = compute_dish_structural_dna(c_starter)
+                    concepts_main_c = extract_nominal_dish_concepts(c_main) if is_s49_surgical else set()
+                    concepts_st_c = extract_nominal_dish_concepts(c_starter) if is_s49_surgical else set()
+                    main_jaccard_cap = 0.50 if is_s49_surgical else 0.60
 
                     for w_tag, pw_data in rolling_prev_weeks:
                         # Para S40 comparamos estrictamente los días regenerados (Martes 27 a Sábado 31, d_idx >= 2);
@@ -2881,6 +3036,12 @@ def audit_week_plan(
                                 dna_main_p = compute_dish_structural_dna(p_main)
                                 c_title_m = _strip_accents(c_main.get("title") or "")
                                 p_title_m = _strip_accents(p_main.get("title") or "")
+                                if is_s49_surgical:
+                                    shared_concepts_m = concepts_main_c & extract_nominal_dish_concepts(p_main)
+                                    if shared_concepts_m:
+                                        violations.append(
+                                            f"[R10-DNA] Clonación Nominal de Concepto Culinario ({sorted(shared_concepts_m)}) en {d_label} {m_label} ('{c_main.get('title')}') contra {w_tag} {pd_name} {pm_type} ('{p_main.get('title')}')."
+                                        )
                                 if is_egm_s48_plus and c_title_m and c_title_m == p_title_m:
                                     violations.append(
                                         f"[R10-DNA] Plato Principal Repetido en Ventana de 4 Semanas en {d_label} {m_label} ('{c_main.get('title')}') contra {w_tag} {pd_name} {pm_type}."
@@ -2891,13 +3052,19 @@ def audit_week_plan(
                                     )
                                 elif is_egm_s48_plus or dna_main_c[0] == dna_main_p[0]:
                                     jac_m = compute_dish_jaccard_similarity(c_main, p_main)
-                                    if jac_m >= 0.60:
+                                    if jac_m >= main_jaccard_cap:
                                         violations.append(
-                                            f"[R10-DNA] Violación de Compuerta Jaccard (J={jac_m:.2f} >= 0.60) en {d_label} {m_label} ('{c_main.get('title')}') contra {w_tag} {pd_name} {pm_type} ('{p_main.get('title')}')."
+                                            f"[R10-DNA] Violación de Compuerta Jaccard (J={jac_m:.2f} >= {main_jaccard_cap:.2f}) en {d_label} {m_label} ('{c_main.get('title')}') contra {w_tag} {pd_name} {pm_type} ('{p_main.get('title')}')."
                                         )
 
                                 if m_idx in (1, 2) and pm_idx in (1, 2):
                                     p_st = pm_obj.get("starter") or {}
+                                    if is_s49_surgical:
+                                        shared_concepts_s = concepts_st_c & extract_nominal_dish_concepts(p_st)
+                                        if shared_concepts_s:
+                                            violations.append(
+                                                f"[R10-DNA] Clonación Nominal de Entrada ({sorted(shared_concepts_s)}) en {d_label} {m_label} ('{c_starter.get('title')}') contra {w_tag} {pd_name} {pm_type} ('{p_st.get('title')}')."
+                                            )
                                     dna_st_p = compute_dish_structural_dna(p_st)
                                     if (
                                         dna_st_c[0] == dna_st_p[0]
@@ -2963,6 +3130,31 @@ def audit_week_plan(
                             seen_func_courses_intra.append((loc_f, c_side))
 
                             # Excepción única autorizada: Ponche Navideño 33Plus® (1x/semana en S47–S52 hasta Navidad)
+                            if is_s49_surgical:
+                                c_side_ings_txt = " | ".join(_strip_accents(i.get("name", "")) for i in c_side.get("ingredients", []))
+                                if "jamaica" in c_side_ings_txt and not is_holiday_christmas_punch_exempt(c_side, curr_wnum):
+                                    violations.append(
+                                        f"[R10-FUNC-DNA] {loc_f}: Prohibido repetir Jamaica fuera del Ponche Navideño Rubí autorizado 1x/semana ('{c_side.get('title')}')."
+                                    )
+                                prev_chai_count = 0
+                                prev_manzanilla_count = 0
+                                for _, pw_d_chk in func_prev_weeks:
+                                    for pd_chk in pw_d_chk.get("days", []):
+                                        for pmi_chk in (0, 2):
+                                            ps_chk = (pd_chk.get("meals", [{}, {}, {}])[pmi_chk].get("side") or {})
+                                            ps_ings_chk = " | ".join(_strip_accents(i.get("name", "")) for i in ps_chk.get("ingredients", []))
+                                            if "chai" in ps_ings_chk:
+                                                prev_chai_count += 1
+                                            if "manzanilla" in ps_ings_chk:
+                                                prev_manzanilla_count += 1
+                                if "chai" in c_side_ings_txt and prev_chai_count >= 1:
+                                    violations.append(
+                                        f"[R10-FUNC-DNA] {loc_f}: Prohibido repetir Té Chai en ventana de 4 semanas ('{c_side.get('title')}')."
+                                    )
+                                if "manzanilla" in c_side_ings_txt and prev_manzanilla_count >= 2:
+                                    violations.append(
+                                        f"[R10-FUNC-DNA] {loc_f}: Prohibido repetir Manzanilla saturada en ventana de 4 semanas ('{c_side.get('title')}')."
+                                    )
                             if not is_holiday_christmas_punch_exempt(c_side, curr_wnum):
                                 for w_tag, pw_data in func_prev_weeks:
                                     for pd_obj in pw_data.get("days", []):
@@ -3107,6 +3299,24 @@ def audit_week_plan(
                 f"[R8/SPLIT-BRAIN] Discrepancia matemática en '{info['name']}': suma en 63 recetas={expected_req}, suma en Tablas 3.1/3.2/3.3={actual_req}."
             )
 
+
+    if curr_wnum_early >= 49:
+        has_beef_bone = any(
+            any(bk in k for bk in ("hueso", "chambarete", "retazo", "tuetano", "cola de res"))
+            for k in bom_totals
+        )
+        if "fondo de res" in bom_totals and not has_beef_bone:
+            violations.append(
+                "[R8-LOGISTICS] Prohibido declarar 'Fondo de res ($0.00)' sin corte de res con hueso en el BOM (Flat steak y Carne molida carecen de hueso para fondo)."
+            )
+    if is_s49_surgical:
+        for mp_item in bom_reconciliation.get("market_purchases", []):
+            mp_u = _strip_accents(str(mp_item.get("unit", "")))
+            mp_net = float(mp_item.get("net_to_buy", 0.0) or 0.0)
+            if mp_u in ("g", "ml") and 0.0 < mp_net < 15.0:
+                violations.append(
+                    f"[R8-LOGISTICS] Micro-compra logística prohibida en #v-shop para '{mp_item.get('name')}': {mp_net} {mp_item.get('unit')} (< 15 g/ml). Ajuste la receta a las existencias reales de alacena."
+                )
 
     return {
         "passed": len(violations) == 0,

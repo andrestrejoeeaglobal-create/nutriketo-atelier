@@ -26,7 +26,7 @@ def strip_accents(text: str) -> str:
 
 
 # =============================================================================
-# 1. CÁLCULO ATWATER ESTANDARIZADO
+# 1. CÁLCULO ATWATER ESTANDARIZADO Y BROMATOLOGÍA CANÓNICA REAL (POR 100g / PZA)
 # =============================================================================
 
 def compute_atwater_kcal(fat_g: float, protein_g: float, net_carbs_g: float) -> int:
@@ -34,6 +34,210 @@ def compute_atwater_kcal(fat_g: float, protein_g: float, net_carbs_g: float) -> 
     Multiplica estrictamente carbohidratos netos (excluyendo la fibra insoluble).
     """
     return round((float(fat_g) * 9.0) + (float(protein_g) * 4.0) + (float(net_carbs_g) * 4.0))
+
+
+# Tuplas (fat_g, protein_g, net_carbs_g, fiber_g) por cada 100 g / 100 ml de porción comestible (USDA / SMAE)
+BROMATOLOGICAL_MACROS_PER_100G: List[Tuple[str, Tuple[float, float, float, float]]] = [
+    # Suplementación Biotecnológica Celular (micronutrientes + fibra prebiótica de inulina) y Vehículos
+    ("33plus", (0.0, 8.0, 2.0, 45.0)),
+    ("34plus", (0.0, 8.0, 1.5, 45.0)),
+    ("multisinergix", (0.0, 8.0, 2.0, 45.0)),
+    ("aminosinergix", (0.0, 8.0, 1.5, 45.0)),
+    ("agua purificada", (0.0, 0.0, 0.0, 0.0)),
+    ("sal de mar", (0.0, 0.0, 0.0, 0.0)),
+    ("sal con ajo", (0.0, 2.0, 4.0, 0.5)),
+    ("bicarbonato", (0.0, 0.0, 0.0, 0.0)),
+    ("fondo claro de pollo", (0.5, 1.4, 0.0, 0.0)),
+    ("fondo de res", (0.6, 1.6, 0.0, 0.0)),
+    ("grenetina", (0.0, 85.6, 0.0, 0.0)),
+    # Grasas Puras, Aceites y Emulsiones
+    ("aceite de coco", (100.0, 0.0, 0.0, 0.0)),
+    ("aceite de oliva", (100.0, 0.0, 0.0, 0.0)),
+    ("mantequilla", (81.1, 0.9, 0.1, 0.0)),
+    ("mayonesa", (75.0, 1.0, 0.6, 0.0)),
+    ("leche de coco", (21.3, 2.0, 2.5, 0.0)),
+    ("leche de almendra", (1.2, 0.5, 0.3, 0.2)),
+    ("aguacate", (19.5, 2.0, 1.8, 6.8)),
+    # Semillas y Oleaginosas Cetogénicas
+    ("nuez pecana", (72.0, 9.2, 4.3, 9.6)),
+    ("semillas y nueces mixtas", (61.5, 16.5, 4.8, 8.8)),
+    ("nueces mixtas", (61.5, 16.5, 4.8, 8.8)),
+    ("coco rallado", (64.5, 6.9, 6.8, 16.3)),
+    ("almendras fileteadas", (50.6, 21.2, 8.5, 12.5)),
+    ("nuez de la india", (47.8, 18.2, 9.5, 3.3)),
+    ("ajonjoli", (49.7, 17.7, 9.8, 11.8)),
+    ("pistaches", (45.3, 20.2, 13.5, 10.6)),
+    ("chia", (30.7, 16.5, 7.7, 34.4)),
+    ("semilla de calabaza", (49.0, 30.2, 4.7, 6.0)),
+    ("corazones de canamo", (48.8, 31.6, 4.7, 4.0)),
+    ("linaza", (42.2, 18.3, 1.6, 27.3)),
+    # Proteínas Animales y Ovoproductos
+    ("huevo", (9.8, 12.6, 0.7, 0.0)),
+    ("flat steak", (16.5, 21.5, 0.0, 0.0)),
+    ("carne molida", (17.0, 20.0, 0.0, 0.0)),
+    ("lomo de salmon", (13.4, 20.4, 0.0, 0.0)),
+    ("sardinas", (11.5, 24.6, 0.0, 0.0)),
+    ("pechuga de pavo", (2.1, 24.0, 0.0, 0.0)),
+    ("pechuga de pollo", (2.6, 23.5, 0.0, 0.0)),
+    ("piernas de pollo", (8.5, 19.5, 0.0, 0.0)),
+    ("pollo entero", (9.2, 20.5, 0.0, 0.0)),
+    ("fajitas de mojarra", (2.3, 20.5, 0.0, 0.0)),
+    ("atun en agua", (1.2, 23.6, 0.0, 0.0)),
+    ("filete de atun", (4.9, 23.3, 0.0, 0.0)),
+    # Lácteos y Quesos Cetogénicos
+    ("queso philadelphia", (34.2, 5.9, 3.5, 0.0)),
+    ("crema acida", (20.0, 2.4, 3.2, 0.0)),
+    ("queso manchego", (32.0, 25.0, 1.0, 0.0)),
+    ("queso parmesano", (28.6, 35.8, 1.2, 0.0)),
+    ("queso mozzarella", (22.4, 22.2, 2.2, 0.0)),
+    ("queso cottage", (4.3, 11.1, 2.7, 0.0)),
+    ("yogur griego", (5.0, 9.0, 3.2, 0.0)),
+    ("queso de cabra", (21.1, 18.5, 1.2, 0.0)),
+    ("queso ricotta", (13.0, 11.3, 3.0, 0.0)),
+    # Frutas de Bajo Índice Glucémico
+    ("zarzamora", (0.5, 1.4, 4.3, 5.3)),
+    ("frambuesas", (0.7, 1.2, 5.4, 6.5)),
+    ("fresas", (0.3, 0.7, 5.2, 2.0)),
+    ("granadas", (1.2, 1.7, 7.2, 4.0)),
+    # Hortalizas, Hongos y Encurtidos
+    ("aceitunas manzanilla", (15.3, 1.0, 0.5, 3.3)),
+    ("alcaparras", (0.9, 2.4, 1.7, 3.2)),
+    ("brocoli", (0.4, 2.8, 2.2, 2.6)),
+    ("coliflor", (0.3, 1.9, 2.0, 2.0)),
+    ("ejotes", (0.2, 1.8, 3.0, 2.7)),
+    ("calabacitas", (0.3, 1.2, 2.0, 1.0)),
+    ("espinacas", (0.4, 2.9, 1.4, 2.2)),
+    ("acelgas", (0.2, 1.8, 2.0, 1.6)),
+    ("nopales", (0.1, 1.3, 1.1, 2.2)),
+    ("pepino", (0.1, 0.7, 1.5, 0.5)),
+    ("lechuga", (0.2, 1.2, 1.2, 1.3)),
+    ("champinon", (0.3, 3.1, 1.8, 1.5)),
+    ("germinado", (0.2, 3.0, 1.8, 1.8)),
+    ("morron", (0.3, 1.0, 2.8, 1.7)),
+    ("jitomate", (0.2, 0.9, 2.5, 1.2)),
+    ("tomate", (0.7, 1.0, 2.4, 1.9)),
+    ("cebolla", (0.1, 1.1, 5.5, 1.7)),
+    ("apio", (0.2, 0.7, 1.4, 1.6)),
+    ("limones", (0.2, 0.4, 2.2, 0.5)),
+    # Especias, Condimentos e Infusiones
+    ("premezcla navidena", (0.2, 0.8, 9.5, 4.2)),
+    ("mostaza", (3.3, 3.7, 1.8, 4.0)),
+    ("salsa de soya", (0.1, 8.1, 3.5, 0.8)),
+    ("vinagre de vino tinto", (0.0, 0.0, 0.3, 0.0)),
+    ("extracto de vainilla", (0.0, 0.1, 2.0, 0.0)),
+    ("ajo", (0.5, 6.4, 16.0, 2.1)),
+    ("cilantro", (0.5, 2.1, 0.9, 2.8)),
+    ("albahaca", (0.6, 3.2, 1.1, 1.6)),
+    ("romero", (1.5, 1.0, 2.0, 3.5)),
+    ("oregano", (1.0, 1.5, 3.0, 4.0)),
+    ("tomillo", (1.0, 1.5, 3.0, 3.5)),
+    ("hierbas finas", (1.0, 1.5, 3.0, 3.5)),
+    ("achiote", (3.0, 4.0, 8.0, 5.0)),
+    ("curcuma", (3.2, 7.8, 12.0, 21.1)),
+    ("canela molida", (1.2, 4.0, 12.0, 53.1)),
+    ("comino", (8.0, 9.0, 10.0, 10.5)),
+    ("pimienta negra", (3.3, 10.4, 15.0, 25.3)),
+    ("anis estrella", (2.0, 3.0, 5.0, 6.0)),
+    ("clavo de olor", (2.0, 3.0, 5.0, 6.0)),
+    ("jamaica", (0.1, 0.4, 1.5, 0.5)),
+    ("manzanilla", (0.0, 0.1, 0.4, 0.0)),
+    ("te chai", (0.0, 0.2, 0.5, 0.0)),
+]
+
+_STRAINED_BOTANICAL_TOKENS = (
+    "ajonjoli", "coco rallado", "premezcla", "jamaica", "manzanilla", "te chai",
+    "anis estrella", "clavo de olor", "romero", "tomillo", "albahaca", "hierbas finas",
+)
+
+
+def _resolve_ingredient_edible_grams(
+    name_norm: str,
+    amount: float,
+    unit_norm: str,
+    is_strained_infusion: bool = False,
+) -> float:
+    """Convierte cualquier unidad canónica ('g', 'ml', 'piezas') a masa comestible real en gramos."""
+    if amount <= 0:
+        return 0.0
+    if "kg" in unit_norm:
+        grams = amount * 1000.0
+    elif "piez" in unit_norm or "pza" in unit_norm:
+        if "huevo" in name_norm:
+            grams = amount * 50.0  # huevo mediano limpio sin cascarón
+        elif "pollo entero" in name_norm:
+            grams = amount * 720.0  # carne magra deshebrada limpia (huacal/huesos destinados a fondo claro)
+        elif "aguacate" in name_norm:
+            grams = amount * 135.0  # pulpa neta de aguacate Hass sin hueso ni cáscara
+        elif "lechuga" in name_norm:
+            grams = amount * 180.0
+        elif "morron" in name_norm:
+            grams = amount * 100.0
+        elif "jitomate" in name_norm:
+            grams = amount * 90.0
+        elif "cebolla" in name_norm:
+            grams = amount * 75.0
+        else:
+            grams = amount * 60.0
+    elif "ml" in unit_norm and "aceite" in name_norm:
+        grams = amount * 0.92  # densidad lipídica real 0.92 g/ml
+    elif "limon" in name_norm:
+        grams = amount * 0.38  # rendimiento real en jugo exprimido sobre peso entero de limón
+    else:
+        grams = amount
+
+    if is_strained_infusion and any(tok in name_norm for tok in _STRAINED_BOTANICAL_TOKENS):
+        return grams * 0.10  # fracción acuosa soluble tras colado en malla fina
+    return grams
+
+
+def compute_meal_bromatological_macros(meal_obj: Dict[str, Any], diners: int = 6) -> Dict[str, float]:
+    """
+    Suma los gramos reales de grasa, proteína AVB, carbohidratos netos y fibra dietética
+    de todos los ingredientes declarados en `starter`, `main` y `side` de un servicio,
+    divididos entre `diners` comensales.
+    """
+    tot_fat = 0.0
+    tot_prot = 0.0
+    tot_carbs = 0.0
+    tot_fib = 0.0
+
+    for role in ("starter", "main", "side"):
+        dish = meal_obj.get(role) or {}
+        steps_norm = strip_accents(" ".join(dish.get("steps", [])))
+        is_strained = bool(re.search(r"\b(colar|cuele|cuela|filtrar|filtre|retire\s+las\s+hojas)\b", steps_norm))
+        for ing in dish.get("ingredients", []):
+            raw_nm = str(ing.get("name") or ing.get("item_name") or "")
+            nm_norm = strip_accents(raw_nm)
+            amt = float(ing.get("amount") or ing.get("quantity") or 0.0)
+            u_norm = strip_accents(str(ing.get("unit") or "g"))
+            grams = _resolve_ingredient_edible_grams(nm_norm, amt, u_norm, is_strained_infusion=is_strained)
+            if grams <= 0:
+                continue
+            matched = None
+            for key_pat, tup in BROMATOLOGICAL_MACROS_PER_100G:
+                if key_pat in nm_norm:
+                    matched = tup
+                    break
+            if matched is not None:
+                f100, p100, c100, fib100 = matched
+                tot_fat += (grams * f100) / 100.0
+                tot_prot += (grams * p100) / 100.0
+                tot_carbs += (grams * c100) / 100.0
+                tot_fib += (grams * fib100) / 100.0
+
+    d = float(max(1, int(diners)))
+    fat_p = round(tot_fat / d, 1)
+    prot_p = round(tot_prot / d, 1)
+    carbs_p = round(max(0.5, tot_carbs / d), 1)
+    fib_p = round(tot_fib / d, 1)
+    kcal_p = compute_atwater_kcal(fat_p, prot_p, carbs_p)
+    return {
+        "fat_g": fat_p,
+        "protein_g": prot_p,
+        "net_carbs_g": carbs_p,
+        "fiber_g": fib_p,
+        "kcal": kcal_p,
+    }
 
 
 # =============================================================================

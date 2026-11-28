@@ -1,5 +1,5 @@
 // NutriKeto Atelier Service Worker - Lightweight Pass-Through & Legacy Cache Cleanup
-const CACHE_NAME = 'nutriketo-v36-6-rev30-s49-active-synced';
+const CACHE_NAME = 'nutriketo-v36-6-rev33-s49-surgical-seq297010';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

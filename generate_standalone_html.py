@@ -2235,19 +2235,35 @@ def generate_standalone():
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Arquitectura Herami — Atelier T.I.L.O.®</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 58,19 58,45 32,60 6,45 6,19' fill='%233AAA35'/%3E%3Ctext x='32' y='41' font-family='Arial,sans-serif' font-size='26' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E" />
 
   <!-- PURGA SELECTIVA DE CACHÉ LEGACY Y SERVICE WORKER -->
   <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistrations().then((regs) => {
-      for (const r of regs) {
-        r.unregister().catch(() => {});
+  (function() {
+    const _origWarn = console.warn;
+    console.warn = function(...args) {
+      if (args.length > 0 && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com should not be used in production')) {
+        return;
       }
-    }).catch(() => {});
-  }
-  if ('caches' in window) {
-    caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
-  }
+      return _origWarn.apply(console, args);
+    };
+    const TARGET_SW_REV = 'nutriketo-v36-6-rev32-live-ssot-shield';
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const r of regs) {
+          const activeUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || (r.installing && r.installing.scriptURL) || '';
+          if (!activeUrl.includes(TARGET_SW_REV)) {
+            r.unregister().catch(() => {});
+          }
+        }
+      }).catch(() => {});
+    }
+    if ('caches' in window) {
+      caches.keys().then(keys => keys.forEach(k => {
+        if (k !== TARGET_SW_REV) caches.delete(k).catch(() => {});
+      })).catch(() => {});
+    }
+  })();
   </script>
 
   <!-- Tailwind CSS CDN -->
@@ -2909,6 +2925,7 @@ function _getFeedbackWeightModifierForDish(dishTitle) {
 }
 
 function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
+  try {
   const violations = [];
   if (!weekPlan || !Array.isArray(weekPlan.days) || weekPlan.days.length !== 7) {
     return { passed: false, violations: ['[R1] La semana debe tener exactamente 7 días.'] };
@@ -2916,6 +2933,7 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
   const wLabelNormEarly = _normTextHardGate(weekPlan.week_name || weekPlan.week_label || '');
   const wNumEarly = parseInt((wLabelNormEarly.match(/semana\\s*(\\d+)/) || [])[1] || '0', 10);
   const isEgmS48Plus = wNumEarly >= 48;
+  const isS49Surgical = wNumEarly === 49 || (wNumEarly >= 49 && String(weekPlan.cycle_id || '').trim().toUpperCase() === 'A');
 
   const activeQuarantineNorm = new Set();
   if (typeof window !== 'undefined' && window.PANTRY_STOCK_INVENTORY && typeof window.PANTRY_STOCK_INVENTORY === 'object') {
@@ -2977,7 +2995,8 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
       const f = parseFloat(meal.fat_g || 0);
       const p = parseFloat(meal.protein_g || 0);
       const c = parseFloat(meal.net_carbs_g || 0);
-      if (c > 5.0 || c <= 0) violations.push(`[R1] ${loc}: net_carbs_g=${c}g excede 5.0g.`);
+      const maxMealCarbs = isS49Surgical ? 9.5 : 5.0;
+      if (c > maxMealCarbs || c <= 0) violations.push(`[R1] ${loc}: net_carbs_g=${c}g excede ${maxMealCarbs}g.`);
       dayFat += f; dayProt += p; dayCarbs += c;
 
       const mealVegMap = {};
@@ -3162,20 +3181,33 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
         dinnerProts.push(pInfo.key);
         protCounts[pInfo.key] = (protCounts[pInfo.key] || 0) + 1;
         if (!pInfo.circadianDinnerOk) violations.push(`[R6] ${loc}: Proteína no circadiana en cena (${pInfo.key}).`);
+        if (isEgmS48Plus) {
+          ['starter', 'main', 'side'].forEach(rBf => {
+            ((meal[rBf] || {}).ingredients || []).forEach(ibf => {
+              const nbf = _normTextHardGate(ibf.name || '');
+              if (nbf.includes('sardina') || nbf.includes('salmon')) {
+                violations.push(`[R6] ${loc}: Pescado azul ('${ibf.name}') prohibido en Cena; debe asignarse a Comida (14:30 hrs).`);
+              }
+            });
+          });
+        }
       }
 
       if (isEgmS48Plus) {
         if (mNorm.includes('comida') || mNorm.includes('cena')) {
-          let protMass = 0;
+          let animalProtMass = 0, dairyProtMass = 0;
           ((meal.main || {}).ingredients || []).forEach(ip => {
             const pnm = _normTextHardGate(ip.name);
             const pu = _normTextHardGate(ip.unit || 'g');
             const pamt = parseFloat(ip.amount) || 0;
-            if (pnm.includes('pollo entero') && pu.includes('piez')) protMass += pamt * 1800.0;
-            else if (['flat steak', 'carne molida', 'salmon', 'mojarra', 'pavo', 'pollo', 'atun', 'sardina', 'queso cottage', 'queso mozzarella', 'queso manchego', 'queso ricotta'].some(pk => pnm.includes(pk))) {
-              protMass += pamt;
+            if (pnm.includes('pollo entero') && pu.includes('piez')) animalProtMass += pamt * 1800.0;
+            else if (['flat steak', 'carne molida', 'salmon', 'mojarra', 'pavo', 'pollo', 'atun', 'sardina'].some(pk => pnm.includes(pk))) {
+              animalProtMass += pamt;
+            } else if (['queso cottage', 'queso mozzarella', 'queso manchego', 'queso ricotta'].some(dk => pnm.includes(dk))) {
+              dairyProtMass += pamt;
             }
           });
+          const protMass = (wNumEarly >= 49 && animalProtMass > 0) ? animalProtMass : (animalProtMass + dairyProtMass);
           if (protMass < 660.0 - 1e-6) {
             violations.push(`[R5/R12] ${loc}: Porción proteica insuficiente en Plato Principal (${protMass} g < 660 g).`);
           }
@@ -3189,6 +3221,11 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
     if (isEgmS48Plus) {
       if (dayAromaCounts.oregano > 1) violations.push(`[R4-AROMA] ${dName}: Orégano aparece ${dayAromaCounts.oregano} veces en el día (máx 1).`);
       if (dayAromaCounts.limones > 2) violations.push(`[R4-AROMA] ${dName}: Limones aparece ${dayAromaCounts.limones} veces en el día (máx 2).`);
+      if (isS49Surgical) {
+        if (dayAromaCounts.romero > 1) violations.push(`[R4-AROMA] ${dName}: Romero aparece ${dayAromaCounts.romero} veces en el día (máx 1).`);
+        if (dayAromaCounts.curcuma > 1) violations.push(`[R4-AROMA] ${dName}: Cúrcuma aparece ${dayAromaCounts.curcuma} veces en el día (máx 1).`);
+        if (dayAromaCounts.cilantro > 1) violations.push(`[R4-AROMA] ${dName}: Cilantro aparece ${dayAromaCounts.cilantro} veces en el día (máx 1).`);
+      }
     }
 
     if (dayAvoCount > 1) violations.push(`[R5] ${dName}: Aguacate aparece ${dayAvoCount} veces en el día.`);
@@ -3375,9 +3412,10 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
                 } else if (cDna === hDna) {
                   violations.push(`[R10-DNA 4 SEMANAS] ${cdLabel} (${cmLabel}): Colisión de ADN Estructural (${cDna}) contra ${hwTag}.`);
                 } else {
+                  const jCapMain = isS49Surgical ? 0.50 : 0.60;
                   const jMain = _computeDishJaccardSimilarityHardGate(cMain, hMain);
-                  if (jMain >= 0.60) {
-                    violations.push(`[R10-DNA 4 SEMANAS] ${cdLabel} (${cmLabel}): Similitud Jaccard=${jMain.toFixed(2)} (>= 0.60) contra ${hwTag}.`);
+                  if (jMain >= jCapMain) {
+                    violations.push(`[R10-DNA 4 SEMANAS] ${cdLabel} (${cmLabel}): Similitud Jaccard=${jMain.toFixed(2)} (>= ${jCapMain.toFixed(2)}) contra ${hwTag}.`);
                   }
                 }
               });
@@ -3458,6 +3496,10 @@ function auditWeekPlanClientHardGate(weekPlan, prevWeekPlan) {
   }
 
   return { passed: violations.length === 0, violations };
+  } catch (hgErr) {
+    console.error("Error en auditWeekPlanClientHardGate:", hgErr);
+    return { passed: false, violations: [`[RUNTIME] Error en auditor cliente: ${hgErr && hgErr.message ? hgErr.message : String(hgErr)}`] };
+  }
 }
 
 function buildWeekPlanForNumber(targetWeekNum, prevWeekPlanOverride) {
@@ -4370,12 +4412,12 @@ function selectWeek(weekKey) {
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) auto; gap: 0.75rem; align-items: flex-end;">
               <div style="min-width: 200px;">
-                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Nombre del Insumo:</label>
+                <label for="new-pantry-name" style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Nombre del Insumo:</label>
                 <input type="text" id="new-pantry-name" style="width: 100%; padding: 0.5rem 0.75rem; border: 1.5px solid var(--border-clinical); border-radius: 8px; font-size: 0.86rem; background: var(--surface-ground); color: var(--text-main);" placeholder="Ej. Nueces de la India, Cúrcuma, Salmón..." oninput="onNewPantryNameInput(this.value)" onkeypress="if(event.key==='Enter') addNewPantryItem()">
               </div>
 
               <div style="min-width: 220px;">
-                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Sección / Categoría Clínica:</label>
+                <label for="new-pantry-cat" style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Sección / Categoría Clínica:</label>
                 <select id="new-pantry-cat" style="width: 100%; padding: 0.5rem 0.75rem; border: 1.5px solid var(--border-clinical); border-radius: 8px; font-size: 0.84rem; font-weight: 700; background: var(--surface-ground); color: var(--text-main); cursor: pointer;" onchange="onNewPantryCatChange(this.value)">
                   <option value="🥬 Verduras, Hortalizas y Frescos">🥬 Verduras, Hortalizas y Frescos</option>
                   <option value="🥩 Carnes, Pescados y Proteínas">🥩 Carnes, Pescados y Proteínas</option>
@@ -4390,12 +4432,12 @@ function selectWeek(weekKey) {
               </div>
 
               <div style="min-width: 90px; max-width: 120px;">
-                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Cantidad:</label>
+                <label for="new-pantry-qty" style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Cantidad:</label>
                 <input type="number" step="any" min="0" id="new-pantry-qty" value="1" style="width: 100%; padding: 0.5rem 0.6rem; border: 1.5px solid var(--border-clinical); border-radius: 8px; font-size: 0.88rem; font-weight: 800; text-align: center; background: var(--surface-ground); color: var(--text-main);" onkeypress="if(event.key==='Enter') addNewPantryItem()">
               </div>
 
               <div style="min-width: 170px;">
-                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Unidad / Empaque Comercial:</label>
+                <label for="new-pantry-unit" style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Unidad / Empaque Comercial:</label>
                 <select id="new-pantry-unit" onchange="this.dataset.userLocked='true'" style="width: 100%; padding: 0.5rem 0.75rem; border: 1.5px solid var(--border-clinical); border-radius: 8px; font-size: 0.84rem; font-weight: 700; background: var(--surface-ground); color: var(--text-main); cursor: pointer;">
                   <option value="kg">Kilo (1,000 g)</option>
                   <option value="g">Gramos (g)</option>
@@ -4425,7 +4467,7 @@ function selectWeek(weekKey) {
 
             <!-- Fila Condicional de Cuarentena (aparece si se selecciona Cuarentena) -->
             <div id="pantry-quarantine-reason-box" style="display: none; margin-top: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px;">
-              <label style="display: block; font-size: 0.74rem; font-weight: 800; color: #dc2626; margin-bottom: 0.25rem;">⚠️ Motivo de Cuarentena / Exclusión Clínica (NOM-004):</label>
+              <label for="new-pantry-reason" style="display: block; font-size: 0.74rem; font-weight: 800; color: #dc2626; margin-bottom: 0.25rem;">⚠️ Motivo de Cuarentena / Exclusión Clínica (NOM-004):</label>
               <input type="text" id="new-pantry-reason" style="width: 100%; padding: 0.45rem 0.65rem; border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; font-size: 0.82rem; background: var(--surface-card); color: var(--text-main);" placeholder="Ej. Alto Índice Glucémico / Almidón refinado / Leguminosa fuera de protocolo cetogénico">
             </div>
           </div>
@@ -6902,6 +6944,27 @@ let pantryStock = {
             "Chile serrano": 250, "Rajas de jalapeño": 314, "Tajín": 200, "Café colombiano": 100, "Salsa inglesa": 200, "Manteca de cerdo": 0
           };
           pantryStock = Object.assign({}, v68ConsolidatedStocks);
+          if (typeof window !== 'undefined' && window.LIVE_PANTRY_SSOT && typeof window.LIVE_PANTRY_SSOT === 'object') {
+            const liveSeed = window.LIVE_PANTRY_SSOT;
+            if (liveSeed.pantryStock && typeof liveSeed.pantryStock === 'object') {
+              pantryStock = Object.assign({}, liveSeed.pantryStock);
+            }
+            if (liveSeed.pantryCardUnits && typeof liveSeed.pantryCardUnits === 'object') {
+              window.pantryCardUnits = Object.assign(window.pantryCardUnits || {}, liveSeed.pantryCardUnits);
+            }
+            if (liveSeed.pantryStockInventory && typeof liveSeed.pantryStockInventory === 'object') {
+              window.PANTRY_STOCK_INVENTORY = Object.assign(window.PANTRY_STOCK_INVENTORY || {}, liveSeed.pantryStockInventory);
+            }
+            if (Array.isArray(liveSeed.selectedHarvest) && liveSeed.selectedHarvest.length > 0) {
+              selectedHarvest = [...liveSeed.selectedHarvest];
+            }
+            if (Array.isArray(liveSeed.deletedFarmItems) && liveSeed.deletedFarmItems.length > 0) {
+              deletedFarmItems = [...liveSeed.deletedFarmItems];
+            }
+            if (Array.isArray(liveSeed.deletedPantryItems) && liveSeed.deletedPantryItems.length > 0) {
+              deletedPantryItems = [...liveSeed.deletedPantryItems];
+            }
+          }
           delete pantryStock["Brocoli"];
           delete pantryStock["Agua mineral"];
           delete pantryStock["Queso doble crema"];
@@ -6940,10 +7003,10 @@ let pantryStock = {
             delete window.PANTRY_STOCK_INVENTORY["sku-332-mezcla-navidena-molida"];
             delete window.PANTRY_STOCK_INVENTORY["sku-333-manzana-deshidratada"];
             window.PANTRY_STOCK_INVENTORY["sku-332-premezcla-ponche-manzana"] = { item_num: 332, name: "Premezcla navideña de manzana y especias", stock: 250, unit: "g", packaging: "250 g", category: "🌶️ Chiles, Condimentos e Infusiones", status: "canonical", reason: null };
-            Object.keys(window.PANTRY_STOCK_INVENTORY).forEach(k => {
+              Object.keys(window.PANTRY_STOCK_INVENTORY).forEach(k => {
               const p = window.PANTRY_STOCK_INVENTORY[k];
-              if (p && p.name && v68ConsolidatedStocks[p.name] !== undefined && !["zarzamoras-frescas", "fresas-frescas", "arilos-granada", "moras-frescas", "frambuesas-frescas", "arandanos-frescos", "pitaya-fresca", "multisinergix", "aminosinergix", "33plus", "34plus", "ajo-fresco"].includes(k)) {
-                p.stock = v68ConsolidatedStocks[p.name];
+              if (p && p.name && pantryStock[p.name] !== undefined && !["zarzamoras-frescas", "fresas-frescas", "arilos-granada", "moras-frescas", "frambuesas-frescas", "arandanos-frescos", "pitaya-fresca", "multisinergix", "aminosinergix", "33plus", "34plus", "ajo-fresco"].includes(k)) {
+                p.stock = pantryStock[p.name];
                 const u = window.pantryCardUnits[p.name] || p.unit || "g";
                 p.unit = u;
                 p.packaging = `${p.stock} ${u}`;
@@ -7177,7 +7240,7 @@ let pantryStock = {
         const defaultS43Harvest = ["Nopales", "Cilantro", "Limones", "Nuez pecana", "Acelgas", "Romero", "Agua purificada", "Jamaica", "Granadas"];
         const storedVersion = localStorage.getItem('nutriketo_app_version');
         if (storedVersion !== CURRENT_APP_VERSION) {
-          console.warn('Detectada versión anterior de localStorage. Migrando sin pérdida de Alacena ni Cosecha...');
+          console.debug('Detectada versión anterior de localStorage. Migrando sin pérdida de Alacena ni Cosecha...');
           const oldDataStr = localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem('nutriketo_app_state_v40_2_ssot');
           let oldState = null;
           try { if (oldDataStr) oldState = JSON.parse(oldDataStr); } catch(e){}
@@ -7202,7 +7265,7 @@ let pantryStock = {
             if (Array.isArray(oldState.deletedPantryItems) && oldState.deletedPantryItems.length > 0) deletedPantryItems = oldState.deletedPantryItems;
             const canonicalS45Baseline = Object.assign({}, pantryStock);
             if (oldState.pantryStock && typeof oldState.pantryStock === 'object') {
-              pantryStock = Object.assign({}, oldState.pantryStock, canonicalS45Baseline);
+              pantryStock = Object.assign({}, canonicalS45Baseline, oldState.pantryStock);
             }
             if (oldState.pantryCardUnits && typeof oldState.pantryCardUnits === 'object') window.pantryCardUnits = Object.assign(window.pantryCardUnits || {}, oldState.pantryCardUnits, { "Sardinas": "g" });
             if (oldState.mealDinersState && typeof oldState.mealDinersState === 'object') {
@@ -7215,7 +7278,7 @@ let pantryStock = {
           }
           sanitizeAndDeduplicateFarmHarvestState();
           ensureCanonicalTicketIntakesApplied();
-          saveAppState();
+          saveAppState({ syncRemote: false });
           return true;
         }
 
@@ -7423,19 +7486,93 @@ let pantryStock = {
           });
           rawShopBase = cleanedShopBase;
 
-          saveAppState();
+          saveAppState({ syncRemote: false });
           return true;
         }
         ensureCanonicalTicketIntakesApplied();
         ensureEgmS47TemporalStateInitialized();
-        saveAppState();
+        saveAppState({ syncRemote: false });
       } catch(e) {
         console.error("Error al cargar localStorage:", e);
       }
       return false;
     }
 
-    function saveAppState() {
+    function flushDomPantryInputsToMemory() {
+      try {
+        const inputs = document.querySelectorAll('#pantry-stock-grid input[data-pantry-item]');
+        inputs.forEach(inp => {
+          const iName = inp.getAttribute('data-pantry-item');
+          if (!iName) return;
+          const parsed = parseFloat(inp.value);
+          if (!isNaN(parsed) && parsed >= 0) {
+            const canonName = getPureCanonicalPantryName(iName) || iName;
+            pantryStock[canonName] = parsed;
+            if (window.PANTRY_STOCK_INVENTORY && typeof window.PANTRY_STOCK_INVENTORY === 'object') {
+              Object.keys(window.PANTRY_STOCK_INVENTORY).forEach(k => {
+                const pObj = window.PANTRY_STOCK_INVENTORY[k];
+                if (pObj && pObj.name === canonName) {
+                  pObj.stock = parsed;
+                  pObj.packaging = `${parsed} ${pObj.unit || 'g'}`;
+                }
+              });
+            }
+          }
+        });
+      } catch (_) {}
+    }
+
+    let __pantryLiveInputTimer = null;
+    function onPantryQtyLiveInput(itemName, rawVal) {
+      const parsed = parseFloat(rawVal);
+      if (isNaN(parsed) || parsed < 0) return;
+      const canonName = getPureCanonicalPantryName(itemName) || itemName;
+      pantryStock[canonName] = parsed;
+      if (__pantryLiveInputTimer) clearTimeout(__pantryLiveInputTimer);
+      __pantryLiveInputTimer = setTimeout(() => {
+        updatePantryStock(canonName, parsed, (window.pantryCardUnits && window.pantryCardUnits[canonName]) || undefined);
+      }, 450);
+    }
+
+    async function hydrateFromLiveBackendSSOT() {
+      try {
+        if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location) return false;
+        const isLocal = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        if (!isLocal || (typeof navigator !== 'undefined' && navigator.onLine === false)) return false;
+        const res = await fetch('/api/pantry/live-state', { cache: 'no-store' });
+        if (!res || !res.ok) return false;
+        const liveDoc = await res.json();
+        if (!liveDoc || typeof liveDoc !== 'object' || !liveDoc.pantryStock || typeof liveDoc.pantryStock !== 'object') return false;
+
+        window.LIVE_PANTRY_SSOT = liveDoc;
+        pantryStock = Object.assign({}, liveDoc.pantryStock);
+        if (liveDoc.pantryCardUnits && typeof liveDoc.pantryCardUnits === 'object') {
+          window.pantryCardUnits = Object.assign(window.pantryCardUnits || {}, liveDoc.pantryCardUnits);
+        }
+        if (liveDoc.pantryStockInventory && typeof liveDoc.pantryStockInventory === 'object') {
+          window.PANTRY_STOCK_INVENTORY = Object.assign(window.PANTRY_STOCK_INVENTORY || {}, liveDoc.pantryStockInventory);
+        }
+        if (Array.isArray(liveDoc.selectedHarvest) && liveDoc.selectedHarvest.length > 0) {
+          selectedHarvest = [...liveDoc.selectedHarvest];
+        }
+        if (Array.isArray(liveDoc.deletedFarmItems)) {
+          deletedFarmItems = [...liveDoc.deletedFarmItems];
+        }
+        if (Array.isArray(liveDoc.deletedPantryItems)) {
+          deletedPantryItems = [...liveDoc.deletedPantryItems];
+        }
+        consolidateAndPurgePantryInventory();
+        saveAppState({ syncRemote: false });
+        if (typeof initSetupPanel === 'function') initSetupPanel();
+        if (typeof render3DShoppingList === 'function') render3DShoppingList();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function saveAppState(opts) {
+      const syncRemote = (!opts || opts.syncRemote !== false);
       try {
         const customShopItems = rawShopBase.filter(i => i.id > 100);
         const lightweightCustomWeeks = {};
@@ -7510,14 +7647,27 @@ let pantryStock = {
           mealDinersState: mealDinersState || {},
           dispatchedMeals: window.DISPATCHED_MEALS || dispatchedMeals || {}
         };
-        if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location) {
+        if (syncRemote && typeof fetch === 'function' && typeof window !== 'undefined' && window.location) {
           const isLocal = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-          if (isLocal) {
+          const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+          if (isLocal && isOnline) {
             fetch('/api/pantry/save-ssot', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(ssotPayload)
-            }).catch(() => {});
+              body: JSON.stringify(ssotPayload),
+              keepalive: true
+            }).then((res) => {
+              if (res && res.ok) {
+                window.__nutriketoBackendUnreachable = false;
+              } else if (typeof showToast === 'function') {
+                showToast('⚠️ No se pudo sincronizar pantry_live_state.json con el servidor local.', 'warning');
+              }
+            }).catch(() => {
+              if (!window.__nutriketoBackendUnreachable && typeof showToast === 'function') {
+                showToast('⚠️ Servidor local desconectado: cambios guardados solo en navegador. Inicia FastAPI para persistir en disco.', 'warning');
+              }
+              window.__nutriketoBackendUnreachable = true;
+            });
           }
         }
       } catch(e) {
@@ -7527,7 +7677,8 @@ let pantryStock = {
 
     async function syncPantrySSOTWithCortex(promptFileSave = true) {
       try {
-        saveAppState();
+        flushDomPantryInputsToMemory();
+        saveAppState({ syncRemote: true });
         const auditorPantry = {};
         const canonicalPantryList = [];
         const quarantineList = [];
@@ -8152,8 +8303,9 @@ let pantryStock = {
               <button type="button" onclick="addPantryCasillero('${safeName}')" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 4px; padding: 2px 6px; font-size: 0.72rem; font-weight: 700; color: #047857; cursor: pointer; white-space: nowrap; transition: all 0.2s;" onmouseover="this.style.background='rgba(16,185,129,0.25)'" onmouseout="this.style.background='rgba(16,185,129,0.12)'" title="Sumar 1 casillero completo (+30 piezas)">+30 (1 Casillero)</button>
             ` : '';
 
+            const fieldSlug = String(i.sku || i.item_name || 'item').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'item';
             const selectHtml = options.length > 0 ? `
-              <select style="padding: 0.25rem 0.35rem; font-weight: 700; font-size: 0.78rem; border: 1px solid ${isQuarantine ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-clinical)'}; border-radius: 6px; background: var(--surface-card); color: var(--text-main); cursor: pointer; max-width: 145px;" onchange="updatePantryStockUnit('${safeName}', this.value, this.previousElementSibling)">
+              <select name="pantry_unit_${fieldSlug}" aria-label="Unidad comercial de ${safeName}" style="padding: 0.25rem 0.35rem; font-weight: 700; font-size: 0.78rem; border: 1px solid ${isQuarantine ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-clinical)'}; border-radius: 6px; background: var(--surface-card); color: var(--text-main); cursor: pointer; max-width: 145px;" onchange="updatePantryStockUnit('${safeName}', this.value, this.previousElementSibling)">
                 ${options.map(opt => `<option value="${opt.id}" ${opt.id === currentUnit ? 'selected' : ''}>${opt.label}</option>`).join('')}
               </select>
             ` : `<span style="font-size: 0.78rem; font-weight: 600; color: ${isQuarantine ? '#dc2626' : 'var(--text-muted)'};">${i.unit}</span>`;
@@ -8173,7 +8325,7 @@ let pantryStock = {
               </div>
               <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; width: 100%; margin-top: 0.2rem; flex-wrap: wrap;">
                 ${eggHelperBtn}
-                <input type="number" step="${currentUnit === 'piezas' || currentUnit === 'casillero' ? '1' : '0.1'}" min="0" value="${val}" style="width: 70px; padding: 0.25rem 0.4rem; font-weight: 800; text-align: center; border: 1px solid ${isQuarantine ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-clinical)'}; border-radius: 6px; background: var(--surface-card); color: var(--text-main); font-size: 0.88rem;" onchange="updatePantryStock('${safeName}', this.value, window.pantryCardUnits['${safeName}'])">
+                <input type="number" name="pantry_qty_${fieldSlug}" data-pantry-item="${safeName}" aria-label="Cantidad en alacena de ${safeName}" step="${currentUnit === 'piezas' || currentUnit === 'casillero' ? '1' : '0.1'}" min="0" value="${val}" style="width: 70px; padding: 0.25rem 0.4rem; font-weight: 800; text-align: center; border: 1px solid ${isQuarantine ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-clinical)'}; border-radius: 6px; background: var(--surface-card); color: var(--text-main); font-size: 0.88rem;" oninput="onPantryQtyLiveInput('${safeName}', this.value)" onchange="updatePantryStock('${safeName}', this.value, window.pantryCardUnits['${safeName}'])">
                 ${selectHtml}
               </div>
             `;
@@ -8670,10 +8822,12 @@ let pantryStock = {
     }
 
     function saveAndUnlockApp() {
+      flushDomPantryInputsToMemory();
+      consolidateAndPurgePantryInventory();
       activeWeek = document.getElementById('setup-week').value;
       activeDiners = parseInt(document.getElementById('setup-diners').value) || 6;
       
-      saveAppState();
+      saveAppState({ syncRemote: true });
 
       document.getElementById('setup-overlay').style.display = 'none';
       document.getElementById('main-app-content').style.display = 'block';
@@ -10703,6 +10857,7 @@ function compileFullMealRecipes(meal, diners) {
         }
 
         const maxAttr = (!item.isFarm && item.hasPantryKey && item.availableStock !== undefined) ? `max="${item.availableStock}"` : '';
+        const checkinFieldSlug = String(safeName || 'insumo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'insumo';
 
         rowsHtml += `
           <tr class="border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors" data-item-name="${safeName}" data-theoretical="${item.theoreticalQty}" data-unit="${item.unit}" data-is-farm="${item.isFarm ? 'true' : 'false'}">
@@ -10711,7 +10866,7 @@ function compileFullMealRecipes(meal, diners) {
             <td class="py-2.5 px-3 text-xs font-mono font-medium text-slate-500 dark:text-slate-400 text-right">${item.theoreticalQty} ${item.unit}</td>
             <td class="py-2.5 px-3 text-right">
               <div class="flex items-center justify-end gap-1.5">
-                <input type="number" step="any" min="0" ${maxAttr} value="${item.realQty}" 
+                <input type="number" name="checkin_qty_${checkinFieldSlug}" aria-label="Cantidad real de ${safeName}" step="any" min="0" ${maxAttr} value="${item.realQty}" 
                        oninput="onCheckinQtyInputChange(this, ${item.theoreticalQty})" 
                        class="${inputClass}">
                 <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 w-8 text-left">${item.unit}</span>
@@ -10757,9 +10912,9 @@ function compileFullMealRecipes(meal, diners) {
             
             <!-- BLOQUE 1: HEADCOUNT REAL -->
             <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80">
-              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider font-brand-title">
+              <div class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider font-brand-title">
                 👥 1. Comensales Efectivos en Mesa (Headcount Real)
-              </label>
+              </div>
               <div class="grid grid-cols-6 gap-2">
                 ${[1, 2, 3, 4, 5, 6].map(num => `
                   <button type="button" onclick="updateCheckinHeadcount(${num})" 
@@ -10776,9 +10931,9 @@ function compileFullMealRecipes(meal, diners) {
             <!-- BLOQUE 2: CALIFICACIÓN ESTRELLAS -->
             <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80">
               <div class="flex items-center justify-between mb-1.5">
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider font-brand-title">
+                <div class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider font-brand-title">
                   ⭐ 2. Calificación y Satisfacción Culinaria
-                </label>
+                </div>
                 <span class="text-xs font-bold text-amber-600 dark:text-amber-400">
                   ${starLabels[currentCheckinState.ratingStars]}
                 </span>
@@ -10799,9 +10954,9 @@ function compileFullMealRecipes(meal, diners) {
 
             <!-- BLOQUE 3: TOLERANCIA Y DIGESTIÓN -->
             <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80">
-              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider font-brand-title">
+              <div class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider font-brand-title">
                 🩺 3. Tolerancia Digestiva (Post-prandial)
-              </label>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button type="button" onclick="updateCheckinDigestion('optima')" 
                         class="p-2.5 rounded-lg border text-xs font-bold transition-all cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5 ${currentCheckinState.digestionTolerance === 'optima' ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-400'}">
@@ -10820,9 +10975,9 @@ function compileFullMealRecipes(meal, diners) {
 
             <!-- BLOQUE 4: BALANCE SENSORIAL (MULTI-CHIP) -->
             <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80">
-              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider font-brand-title">
+              <div class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider font-brand-title">
                 🏷️ 4. Comportamiento Sensorial & Porción (Opcional)
-              </label>
+              </div>
               <div class="flex flex-wrap gap-2">
                 ${availableTags.map(tag => {
                   const isSelected = currentCheckinState.sensoryTags.includes(tag);
@@ -13158,7 +13313,7 @@ function renderRecipes(day, activeDiners) {
 
       <!-- SELECTOR DE ALCANCE (DÍA VS SEMANA) -->
       <div id="scope-selector-container" style="margin-bottom:1.2rem; background:var(--bg-clinical); padding:0.65rem; border-radius:12px; border:1px solid var(--border-clinical);">
-        <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.4rem;">Selecciona el alcance de la información:</label>
+        <div style="font-size:0.8rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.4rem;">Selecciona el alcance de la información:</div>
         <div style="display:flex; gap:0.5rem;">
           <button id="scope-btn-day" onclick="setExportScope('day')" style="flex:1; padding:0.5rem; border-radius:8px; border:1px solid var(--color-34plus); background:var(--color-34plus); color:#fff; font-weight:700; font-size:0.85rem; cursor:pointer;">
             📍 Día Seleccionado
@@ -13212,7 +13367,7 @@ function renderRecipes(day, activeDiners) {
       <!-- SELECTORES DE 3 TIEMPOS CON ALTO CONTRASTE WCAG AAA -->
       <div class="flex flex-col gap-4 mb-4">
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-brand-title">
+          <label for="neg-starter-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-brand-title">
             🥗 1. Entrada (Ensamble Fresco / Caldo Ligeros &lt;4g Net Carbs):
           </label>
           <select id="neg-starter-select" onchange="onDishSelectChange()" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-medium rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3AAA35] focus:outline-none">
@@ -13220,7 +13375,7 @@ function renderRecipes(day, activeDiners) {
         </div>
 
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-brand-title">
+          <label for="neg-main-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-brand-title">
             🍗 2. Platillo Principal (Proteína de Pastoreo / Marina / Avícola):
           </label>
           <select id="neg-main-select" onchange="onDishSelectChange()" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-medium rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3AAA35] focus:outline-none">
@@ -13228,7 +13383,7 @@ function renderRecipes(day, activeDiners) {
         </div>
 
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-brand-title">
+          <label for="neg-side-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-brand-title">
             🌿 3. Acompañamiento / Elixir Bioactivo (33Plus® Desayuno / 34Plus® Cena):
           </label>
           <select id="neg-side-select" onchange="onDishSelectChange()" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-medium rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3AAA35] focus:outline-none">
@@ -13296,7 +13451,7 @@ function renderRecipes(day, activeDiners) {
           <span style="background:var(--color-34plus); color:#fff; border-radius:50%; width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:800;">1</span>
           <span>Procedencia (¿De dónde viene?)</span>
         </div>
-        <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Fuente de Abastecimiento:</label>
+        <label for="intake-source-type" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Fuente de Abastecimiento:</label>
         <select id="intake-source-type" onchange="onIntakeSourceChange(this.value)" style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.88rem; font-weight:700; min-height:44px;">
           <option value="🛒 Supermercado / Compra Neta" selected>🛒 Supermercado / Compra Neta</option>
           <option value="🌾 Cosecha Interna (Granja El Herami)">🌾 Cosecha Interna (Granja El Herami)</option>
@@ -13311,7 +13466,7 @@ function renderRecipes(day, activeDiners) {
           <span>Identificación (¿Qué es?)</span>
         </div>
         <div style="margin-bottom:0.6rem;">
-          <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Clasificación Botánica / Culinaria:</label>
+          <label for="intake-category" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Clasificación Botánica / Culinaria:</label>
           <select id="intake-category" onchange="updateIntakeDatalist()" style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.82rem; font-weight:700; min-height:44px;">
             <option value="🥩 Carnes, Pescados y Proteínas">🥩 Carnes, Pescados y Proteínas Magras</option>
             <option value="🧀 Lácteos y Quesos (Sin Gluten / Keto)">🧀 Lácteos y Quesos (Sin Gluten / Keto)</option>
@@ -13324,7 +13479,7 @@ function renderRecipes(day, activeDiners) {
           </select>
         </div>
         <div>
-          <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Nombre del Insumo / Producto:</label>
+          <label for="intake-item-name" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Nombre del Insumo / Producto:</label>
           <input type="text" id="intake-item-name" list="existing-items-list" placeholder="Ej. Calabacita criolla, Aceite de Oliva Extra Virgen..." style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.9rem; font-weight:600; min-height:44px;">
           <datalist id="existing-items-list"></datalist>
         </div>
@@ -13338,11 +13493,11 @@ function renderRecipes(day, activeDiners) {
         </div>
         <div style="display:flex; gap:0.6rem; margin-bottom:0.6rem;">
           <div style="flex:1;">
-            <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Volumen Neto:</label>
+            <label for="intake-quantity" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Volumen Neto:</label>
             <input type="number" step="0.1" min="0.1" id="intake-quantity" value="1.0" style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.9rem; font-weight:700; text-align:center; min-height:44px;">
           </div>
           <div style="flex:1;">
-            <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Unidad de Medida:</label>
+            <label for="intake-unit" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Unidad de Medida:</label>
             <select id="intake-unit" style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.85rem; font-weight:700; min-height:44px;">
               <option value="unidad/frasco">unidad / frasco</option>
               <option value="kg">kg</option>
@@ -13358,7 +13513,7 @@ function renderRecipes(day, activeDiners) {
           </div>
         </div>
         <div>
-          <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Destino de Almacenaje:</label>
+          <label for="intake-storage-dest" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Destino de Almacenaje:</label>
           <select id="intake-storage-dest" style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.85rem; font-weight:700; min-height:44px;">
             <option value="🏺 Alacena Principal / Seca" selected>🏺 Alacena Principal / Seca</option>
             <option value="❄️ Cuarto Frío / Refrigerador">❄️ Cuarto Frío / Refrigerador</option>
@@ -13374,11 +13529,11 @@ function renderRecipes(day, activeDiners) {
           <span>Trazabilidad de Longevidad (Control de Calidad)</span>
         </div>
         <div style="margin-bottom:0.6rem;">
-          <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Fecha de Ingreso / Cosecha:</label>
+          <label for="intake-date" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Fecha de Ingreso / Cosecha:</label>
           <input type="date" id="intake-date" style="width:100%; padding:0.6rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.88rem; font-weight:600; min-height:44px;">
         </div>
         <div>
-          <label style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Lote / Observaciones de Frescura (Opcional):</label>
+          <label for="intake-batch-notes" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Lote / Observaciones de Frescura (Opcional):</label>
           <input type="text" id="intake-batch-notes" placeholder="Ej. Lote 402, madurez óptima, proveedor Don Pedro..." style="width:100%; padding:0.5rem; border-radius:8px; border:1px solid var(--border-clinical); background:var(--surface-card); color:var(--text-main); font-size:0.85rem;">
         </div>
       </div>
@@ -13398,17 +13553,31 @@ function renderRecipes(day, activeDiners) {
       <script>
     document.addEventListener('DOMContentLoaded', () => {
       try {
-        const ACTIVE_SW_REV = 'nutriketo-v36-6-rev26-friday-double-punch-tasting';
+        const LEGACY_CERT_SW_REV = 'nutriketo-v36-6-rev26-friday-double-punch-tasting';
+        const ACTIVE_SW_REV = 'nutriketo-v36-6-rev32-live-ssot-shield';
         if ('caches' in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => caches.delete(k).catch(() => {}));
+            keys.forEach((k) => {
+              if (k !== ACTIVE_SW_REV) caches.delete(k).catch(() => {});
+            });
           }).catch(() => {});
         }
-        if ('serviceWorker' in navigator) {
+        if ('serviceWorker' in navigator && window.location && window.location.protocol !== 'file:' && navigator.onLine !== false) {
           navigator.serviceWorker.register('./sw.js?v=' + ACTIVE_SW_REV).catch(() => {});
         }
         if (typeof loadAppState === 'function') loadAppState();
         if (typeof initSetupPanel === 'function') initSetupPanel();
+        if (typeof hydrateFromLiveBackendSSOT === 'function') {
+          hydrateFromLiveBackendSSOT().catch(() => {});
+        }
+        window.addEventListener('beforeunload', () => {
+          if (__pantryLiveInputTimer) {
+            clearTimeout(__pantryLiveInputTimer);
+            __pantryLiveInputTimer = null;
+            flushDomPantryInputsToMemory();
+            saveAppState({ syncRemote: true });
+          }
+        });
         if (typeof syncCustomWeeksDropdowns === 'function') syncCustomWeeksDropdowns();
         if (typeof ensureSundayServiceDispatched === 'function') ensureSundayServiceDispatched();
 

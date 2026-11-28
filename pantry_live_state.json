@@ -10,9 +10,9 @@
   "sams_ticket_date": "2026-11-19",
   "sams_ticket_store": "Sam's Club Querétaro + Bodega Aurrera Tasquillo + Mercado Local",
   "sams_ticket_total_mxn": 5127.48,
-  "extracted_from": "Google Chrome LocalStorage LevelDB (017423.log, seq=296722)",
-  "leveldb_seq": 296722,
-  "updated_at": "2026-11-28T11:31:49.928136",
+  "extracted_from": "Google Chrome LocalStorage LevelDB (017474.ldb, seq=297010)",
+  "leveldb_seq": 297010,
+  "updated_at": "2026-11-28T15:28:57.723411",
   "v69_egm_button_cert_rev27": true,
   "activeWeek": "Semana 49 (29 de Noviembre al 05 de Diciembre de 2026)",
   "activeDiners": 6,
@@ -29,19 +29,19 @@
   ],
   "customFarmItems": [],
   "deletedFarmItems": [
-    "Zarzamoras",
-    "Frambuesas",
-    "Fresas",
-    "Menta",
-    "Arándanos",
-    "Epazote",
     "Calabacitas",
-    "Coliflor",
     "Espinacas",
-    "Ejotes",
+    "Brócoli",
     "Espárragos",
+    "Ejotes",
     "Arúgula",
-    "Brócoli"
+    "Coliflor",
+    "Fresas",
+    "Frambuesas",
+    "Zarzamoras",
+    "Arándanos",
+    "Menta",
+    "Epazote"
   ],
   "deletedPantryItems": [
     "Elote",
@@ -53,45 +53,45 @@
     "Queso doble crema"
   ],
   "pantryStock": {
-    "Flat steak": 1930,
-    "Lomo de salmón": 1470,
+    "Flat steak": 0,
+    "Lomo de salmón": 0,
     "Huevo": 210,
-    "Pechuga de pavo": 1400,
+    "Pechuga de pavo": 0,
     "Atún en agua": 1400,
-    "Pollo entero": 1,
-    "Fajitas de mojarra": 2000,
+    "Pollo entero": 0,
+    "Fajitas de mojarra": 0,
     "Sardinas": 1600,
-    "Carne molida": 400,
+    "Carne molida": 0,
     "Pechuga de pollo": 0,
     "Filete de atún": 0,
-    "Queso cottage": 5760,
-    "Queso mozzarella": 2260,
-    "Yogur griego": 2300,
-    "Queso Philadelphia": 900,
+    "Queso cottage": 0,
+    "Queso mozzarella": 0,
+    "Yogur griego": 0,
+    "Queso Philadelphia": 0,
     "Mantequilla": 450,
     "Leche de coco": 500,
-    "Queso manchego": 400,
+    "Queso manchego": 0,
     "Queso parmesano": 100,
     "Queso ricotta": 0,
-    "Fresas": 1814,
-    "Zarzamora": 510,
+    "Fresas": 0,
+    "Zarzamora": 0,
     "Frambuesas": 0,
-    "Champiñón": 700,
-    "Germinado": 500,
-    "Lechuga": 4,
-    "Tomate": 1000,
-    "Ejotes": 500,
-    "Jitomate": 13,
+    "Champiñón": 0,
+    "Germinado": 0,
+    "Lechuga": 0,
+    "Tomate": 0,
+    "Ejotes": 0,
+    "Jitomate": 0,
     "Morrón": 9,
-    "Calabacitas": 1200,
-    "Cebolla": 9,
+    "Calabacitas": 0,
+    "Cebolla": 0,
     "Aguacate": 6,
-    "Pepino": 1200,
-    "Brócoli": 1000,
-    "Coliflor": 600,
+    "Pepino": 0,
+    "Brócoli": 0,
+    "Coliflor": 0,
     "Albahaca fresca": 100,
     "Manzanilla": 112,
-    "Apio": 200,
+    "Apio": 0,
     "Espinacas": 0,
     "Espárragos": 0,
     "Flor de calabaza": 0,
@@ -168,8 +168,6 @@
     "Saborizante para arroz": 48,
     "Chile chipotle": 1320,
     "Frijol pinto": 1,
-    "Crema ácida": 900,
-    "Queso de cabra": 0,
     "Queso doble crema": 0
   },
   "pantryCardUnits": {
@@ -288,8 +286,6 @@
     "Saborizante para arroz": "g",
     "Chile chipotle": "g",
     "Frijol pinto": "costal / bolsa institucional",
-    "Crema ácida": "g",
-    "Queso de cabra": "g",
     "Queso doble crema": "g"
   },
   "pantryStockInventory": {
@@ -299,9 +295,7 @@
       "stock": 450,
       "unit": "g",
       "packaging": "450 g",
-      "status": "canonical",
-      "category": "🧀 Lácteos y Quesos (Sin Gluten — Keto)",
-      "reason": null
+      "status": "canonical"
     },
     "sku-002-mostaza": {
       "item_num": 2,
@@ -316,9 +310,9 @@
       "sku_code": "Costco-9636-COTTAGE",
       "ticket_id": "9636",
       "name": "Queso cottage",
-      "stock": 5760,
+      "stock": 0,
       "unit": "g",
-      "packaging": "5760 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-004-yogur-griego": {
@@ -326,19 +320,17 @@
       "sku_code": "Costco-9636-YOGHURT",
       "ticket_id": "9636",
       "name": "Yogur griego",
-      "stock": 2300,
+      "stock": 0,
       "unit": "g",
-      "packaging": "2300 g",
-      "status": "canonical",
-      "category": "🧀 Lácteos y Quesos (Sin Gluten — Keto)",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-005-queso-philadelphia": {
       "item_num": 5,
       "name": "Queso Philadelphia",
-      "stock": 900,
+      "stock": 0,
       "unit": "g",
-      "packaging": "900 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-007-mayonesa": {
@@ -352,12 +344,10 @@
     "sku-008-queso-manchego": {
       "item_num": 8,
       "name": "Queso manchego",
-      "stock": 400,
+      "stock": 0,
       "unit": "g",
-      "packaging": "400 g",
-      "status": "canonical",
-      "category": "🧀 Lácteos y Quesos (Sin Gluten — Keto)",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-010-salsa-bbq": {
       "item_num": 10,
@@ -406,9 +396,9 @@
     "sku-015-queso-mozzarella": {
       "item_num": 15,
       "name": "Queso mozzarella",
-      "stock": 2260,
+      "stock": 0,
       "unit": "g",
-      "packaging": "2260 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-019-botella-de-agua": {
@@ -417,9 +407,7 @@
       "stock": 160,
       "unit": "piezas",
       "packaging": "160 piezas",
-      "status": "canonical",
-      "category": "🌶️ Chiles, Condimentos e Infusiones",
-      "reason": null
+      "status": "canonical"
     },
     "sku-020-queso-parmesano": {
       "item_num": 20,
@@ -432,42 +420,34 @@
     "sku-021-flat-steak": {
       "item_num": 21,
       "name": "Flat steak",
-      "stock": 1930,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1930 g",
-      "status": "canonical",
-      "category": "🥩 Carnes, Pescados y Proteínas",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-023-lomo-de-salmon": {
       "item_num": 23,
       "name": "Lomo de salmón",
-      "stock": 1470,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1470 g",
-      "status": "canonical",
-      "category": "🥩 Carnes, Pescados y Proteínas",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-024-carne-molida": {
       "item_num": 24,
       "name": "Carne molida",
-      "stock": 400,
+      "stock": 0,
       "unit": "g",
-      "packaging": "400 g",
-      "status": "canonical",
-      "category": "🥩 Carnes, Pescados y Proteínas",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-025-fajitas-de-mojarra": {
       "item_num": 25,
       "name": "Fajitas de mojarra",
-      "stock": 2000,
+      "stock": 0,
       "unit": "g",
-      "packaging": "2000 g",
-      "status": "canonical",
-      "category": "🥩 Carnes, Pescados y Proteínas",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-026-filete-de-atun": {
       "item_num": 26,
@@ -480,9 +460,9 @@
     "sku-027-jitomate": {
       "item_num": 27,
       "name": "Jitomate",
-      "stock": 13,
+      "stock": 0,
       "unit": "piezas",
-      "packaging": "13 piezas",
+      "packaging": "0 piezas",
       "status": "canonical"
     },
     "sku-028-morron": {
@@ -514,17 +494,17 @@
     "sku-032-calabaza": {
       "item_num": 32,
       "name": "Calabacitas",
-      "stock": 1200,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1200 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-033-cebolla": {
       "item_num": 33,
       "name": "Cebolla",
-      "stock": 9,
+      "stock": 0,
       "unit": "piezas",
-      "packaging": "9 piezas",
+      "packaging": "0 piezas",
       "status": "canonical"
     },
     "sku-034-lechuga": {
@@ -532,25 +512,25 @@
       "sku_code": "Costco-9636-LECHUGA",
       "ticket_id": "9636",
       "name": "Lechuga",
-      "stock": 4,
+      "stock": 0,
       "unit": "piezas",
-      "packaging": "4 piezas",
+      "packaging": "0 piezas",
       "status": "canonical"
     },
     "sku-035-ejotes": {
       "item_num": 35,
       "name": "Ejotes",
-      "stock": 500,
+      "stock": 0,
       "unit": "g",
-      "packaging": "500 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-036-tomate": {
       "item_num": 36,
       "name": "Tomate",
-      "stock": 1000,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1000 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-038-aguacate": {
@@ -566,21 +546,19 @@
       "sku_code": "Costco-9636-ZARZ",
       "ticket_id": "9636",
       "name": "Zarzamora",
-      "stock": 510,
+      "stock": 0,
       "unit": "g",
-      "packaging": "510 g",
-      "status": "canonical",
-      "category": "🍓 Frutas de Bajo Índice Glucémico",
-      "reason": null
+      "packaging": "0 g",
+      "status": "canonical"
     },
     "sku-040-champinon": {
       "item_num": 40,
       "sku_code": "98971",
       "ticket_desc": "HONGO PORTO",
       "name": "Champiñón",
-      "stock": 700,
+      "stock": 0,
       "unit": "g",
-      "packaging": "700 g",
+      "packaging": "0 g",
       "status": "canonical"
     },
     "sku-042-pistaches": {
@@ -597,9 +575,7 @@
       "stock": 1000,
       "unit": "g",
       "packaging": "1000 g",
-      "status": "canonical",
-      "category": "🥑 Grasas, Aceites y Semillas",
-      "reason": null
+      "status": "canonical"
     },
     "sku-044-cacahuate-enchilado": {
       "item_num": 44,
@@ -724,8 +700,8 @@
       "stock": 200,
       "unit": "g",
       "packaging": "200 g",
-      "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
+      "status": "prohibited",
       "reason": "Sazonador con chile e irritantes de mucosa gástrica (Excluido por Regla 0 Picante)."
     },
     "sku-059-miguelito": {
@@ -802,8 +778,8 @@
       "stock": 100,
       "unit": "g",
       "packaging": "100 g",
-      "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
+      "status": "prohibited",
       "reason": "Excluido de recetas culinarias por regla clínica [R3]."
     },
     "sku-068-vinagre-balsamico": {
@@ -830,8 +806,8 @@
       "stock": 200,
       "unit": "ml",
       "packaging": "200 ml",
-      "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
+      "status": "prohibited",
       "reason": "Contiene melaza, jarabe de maíz, azúcar añadida y colorante caramelo; fuera de protocolo cetogénico NOM-004."
     },
     "sku-071-salsa-de-soya": {
@@ -960,8 +936,8 @@
       "stock": 0,
       "unit": "g",
       "packaging": "0 g",
-      "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
+      "status": "prohibited",
       "reason": "Derivado porcino proscrito por Regla 0 Cerdo [R3]."
     },
     "sku-090-aceite-de-coco": {
@@ -970,9 +946,7 @@
       "stock": 800,
       "unit": "g",
       "packaging": "800 g",
-      "status": "canonical",
-      "category": "🥑 Grasas, Aceites y Semillas",
-      "reason": null
+      "status": "canonical"
     },
     "sku-091-tang": {
       "item_num": 91,
@@ -1005,8 +979,8 @@
       "stock": 314,
       "unit": "g",
       "packaging": "314 g",
-      "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
+      "status": "prohibited",
       "reason": "Picante irritante de mucosa gástrica / Capsaicina (Excluido por Regla 0 Picante)."
     },
     "sku-095-harina-power-cakes": {
@@ -1094,9 +1068,7 @@
       "stock": 210,
       "unit": "piezas",
       "packaging": "210 piezas",
-      "status": "canonical",
-      "category": "🥩 Carnes, Pescados y Proteínas",
-      "reason": null
+      "status": "canonical"
     },
     "sku-105-multisinergix": {
       "item_num": 105,
@@ -1104,8 +1076,8 @@
       "stock": 100,
       "unit": "g",
       "packaging": "100 g",
-      "status": "canonical",
-      "category": "💊 SUPLEMENTACIÓN CELULAR — BIOTECNOLOGÍA"
+      "category": "💊 SUPLEMENTACIÓN CELULAR — BIOTECNOLOGÍA",
+      "status": "canonical"
     },
     "sku-106-aminosinergix": {
       "item_num": 106,
@@ -1113,8 +1085,8 @@
       "stock": 100,
       "unit": "g",
       "packaging": "100 g",
-      "status": "canonical",
-      "category": "💊 SUPLEMENTACIÓN CELULAR — BIOTECNOLOGÍA"
+      "category": "💊 SUPLEMENTACIÓN CELULAR — BIOTECNOLOGÍA",
+      "status": "canonical"
     },
     "espinacas_baby_tiernas": {
       "item_num": 107,
@@ -1122,7 +1094,7 @@
       "ticket_desc": "ESPINACA BAB",
       "name": "Espinacas",
       "stock": 0,
-      "quantity_commercial": 1,
+      "quantity_commercial": 0,
       "commercial_unit": "domo_500",
       "unit": "g",
       "packaging": "0 g",
@@ -1135,24 +1107,23 @@
       "ticket_desc": "ESPARRAGO",
       "name": "Espárragos",
       "stock": 0,
-      "quantity_commercial": 1,
+      "quantity_commercial": 0,
       "commercial_unit": "manojo_comercial",
       "unit": "g",
       "packaging": "0 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
-      "status": "canonical",
-      "reason": null
+      "status": "canonical"
     },
     "fresas_frescas_tr04095": {
       "item_num": 110,
       "sku_code": "88587",
       "ticket_desc": "FRESA",
       "name": "Fresas",
-      "stock": 1814,
-      "quantity_commercial": 1,
+      "stock": 0,
+      "quantity_commercial": 0,
       "commercial_unit": "caja_1000",
       "unit": "g",
-      "packaging": "1814 g",
+      "packaging": "0 g",
       "category": "🍓 Frutas de Bajo Índice Glucémico",
       "status": "canonical"
     },
@@ -1162,13 +1133,12 @@
       "ticket_desc": "FRAMBUESA",
       "name": "Frambuesas",
       "stock": 0,
-      "quantity_commercial": 1,
+      "quantity_commercial": 0,
       "commercial_unit": "domo_340",
       "unit": "g",
       "packaging": "0 g",
       "category": "🍓 Frutas de Bajo Índice Glucémico",
-      "status": "canonical",
-      "reason": null
+      "status": "canonical"
     },
     "queso_ricotta_artesanal": {
       "item_num": 112,
@@ -1181,8 +1151,7 @@
       "unit": "g",
       "packaging": "0 g",
       "category": "🧀 Lácteos y Quesos (Sin Gluten — Keto)",
-      "status": "canonical",
-      "reason": null
+      "status": "canonical"
     },
     "chiles_chipotles_adobados": {
       "item_num": 113,
@@ -1215,9 +1184,9 @@
     "pollo-entero": {
       "item_num": 316,
       "name": "Pollo entero",
-      "stock": 1,
+      "stock": 0,
       "unit": "piezas",
-      "packaging": "1 piezas",
+      "packaging": "0 piezas",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "status": "canonical",
       "reason": null
@@ -1235,9 +1204,9 @@
     "sku-324-brocoli": {
       "item_num": 324,
       "name": "Brócoli",
-      "stock": 1000,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1000 g",
+      "packaging": "0 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
       "status": "canonical",
       "reason": null
@@ -1245,9 +1214,9 @@
     "sku-325-coliflor": {
       "item_num": 325,
       "name": "Coliflor",
-      "stock": 600,
+      "stock": 0,
       "unit": "g",
-      "packaging": "600 g",
+      "packaging": "0 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
       "status": "canonical",
       "reason": null
@@ -1255,9 +1224,9 @@
     "sku-326-pepino": {
       "item_num": 326,
       "name": "Pepino",
-      "stock": 1200,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1200 g",
+      "packaging": "0 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
       "status": "canonical",
       "reason": null
@@ -1265,9 +1234,9 @@
     "sku-327-apio": {
       "item_num": 327,
       "name": "Apio",
-      "stock": 200,
+      "stock": 0,
       "unit": "g",
-      "packaging": "200 g",
+      "packaging": "0 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
       "status": "canonical",
       "reason": null
@@ -1398,9 +1367,9 @@
       "item_num": 318,
       "ticket_desc": "FAJITAS PAVO",
       "name": "Pechuga de pavo",
-      "stock": 1400,
+      "stock": 0,
       "unit": "g",
-      "packaging": "1400 g",
+      "packaging": "0 g",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "status": "canonical",
       "reason": null
@@ -1409,9 +1378,9 @@
       "item_num": 319,
       "ticket_desc": "GERMINADO",
       "name": "Germinado",
-      "stock": 500,
+      "stock": 0,
       "unit": "g",
-      "packaging": "500 g",
+      "packaging": "0 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
       "status": "canonical",
       "reason": null
@@ -1419,11 +1388,11 @@
   },
   "auditorPantryStock": {
     "Flat steak": [
-      1930.0,
+      0.0,
       "g"
     ],
     "Lomo de salmón": [
-      1470.0,
+      0.0,
       "g"
     ],
     "Huevo": [
@@ -1431,7 +1400,7 @@
       "piezas"
     ],
     "Pechuga de pavo": [
-      1400.0,
+      0.0,
       "g"
     ],
     "Atún en agua": [
@@ -1439,11 +1408,11 @@
       "g"
     ],
     "Pollo entero": [
-      1.0,
+      0.0,
       "piezas"
     ],
     "Fajitas de mojarra": [
-      2000.0,
+      0.0,
       "g"
     ],
     "Sardinas": [
@@ -1451,7 +1420,7 @@
       "g"
     ],
     "Carne molida": [
-      400.0,
+      0.0,
       "g"
     ],
     "Pechuga de pollo": [
@@ -1463,19 +1432,19 @@
       "g"
     ],
     "Queso cottage": [
-      5760.0,
+      0.0,
       "g"
     ],
     "Queso mozzarella": [
-      2260.0,
+      0.0,
       "g"
     ],
     "Yogur griego": [
-      2300.0,
+      0.0,
       "g"
     ],
     "Queso Philadelphia": [
-      900.0,
+      0.0,
       "g"
     ],
     "Mantequilla": [
@@ -1487,7 +1456,7 @@
       "ml"
     ],
     "Queso manchego": [
-      400.0,
+      0.0,
       "g"
     ],
     "Queso parmesano": [
@@ -1499,11 +1468,11 @@
       "g"
     ],
     "Fresas": [
-      1814.0,
+      0.0,
       "g"
     ],
     "Zarzamora": [
-      510.0,
+      0.0,
       "g"
     ],
     "Frambuesas": [
@@ -1511,27 +1480,27 @@
       "g"
     ],
     "Champiñón": [
-      700.0,
+      0.0,
       "g"
     ],
     "Germinado": [
-      500.0,
+      0.0,
       "g"
     ],
     "Lechuga": [
-      4.0,
+      0.0,
       "piezas"
     ],
     "Tomate": [
-      1000.0,
+      0.0,
       "g"
     ],
     "Ejotes": [
-      500.0,
+      0.0,
       "g"
     ],
     "Jitomate": [
-      13.0,
+      0.0,
       "piezas"
     ],
     "Morrón": [
@@ -1539,11 +1508,11 @@
       "piezas"
     ],
     "Calabacitas": [
-      1200.0,
+      0.0,
       "g"
     ],
     "Cebolla": [
-      9.0,
+      0.0,
       "piezas"
     ],
     "Aguacate": [
@@ -1551,15 +1520,15 @@
       "piezas"
     ],
     "Pepino": [
-      1200.0,
+      0.0,
       "g"
     ],
     "Brócoli": [
-      1000.0,
+      0.0,
       "g"
     ],
     "Coliflor": [
-      600.0,
+      0.0,
       "g"
     ],
     "Albahaca fresca": [
@@ -1571,7 +1540,7 @@
       "g"
     ],
     "Apio": [
-      200.0,
+      0.0,
       "g"
     ],
     "Espinacas": [
@@ -1752,14 +1721,6 @@
     ],
     "34Plus®": [
       100.0,
-      "g"
-    ],
-    "Crema ácida": [
-      900.0,
-      "g"
-    ],
-    "Queso de cabra": [
-      0.0,
       "g"
     ],
     "Queso doble crema": [
@@ -1962,579 +1923,6 @@
     }
   },
   "dispatchedMeals": {
-    "Semana 41 (04 al 10 de Octubre de 2026)_day_0_Desayuno": {
-      "dayIdx": 0,
-      "mealType": "Desayuno",
-      "dispatchedAt": "11/10/2026 01:24 p.m.",
-      "headcount": 2,
-      "ratingStars": 5,
-      "digestionTolerance": "optima",
-      "sensoryTags": [
-        "✨ Sabor Excelente"
-      ],
-      "notes": "Servicio registrado conforme a disponibilidad real en Alacena.",
-      "repeatWeightModifier": 1.35,
-      "itemsDeducted": [
-        {
-          "name": "Fresas frescas",
-          "theoreticalQty": 420,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Semillas de chía orgánicas",
-          "theoreticalQty": 48,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Almendras fileteadas tostadas",
-          "theoreticalQty": 90,
-          "realQty": 30,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Huevos orgánicos de pastoreo",
-          "theoreticalQty": 18,
-          "realQty": 6,
-          "unit": "piezas",
-          "isFarm": false
-        },
-        {
-          "name": "Chayotes tiernos",
-          "theoreticalQty": 1,
-          "realQty": 0,
-          "unit": "piezas",
-          "isFarm": false
-        },
-        {
-          "name": "Cebollín fresco de la granja",
-          "theoreticalQty": 30,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Mantequilla de pastoreo",
-          "theoreticalQty": 90,
-          "realQty": 30,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Sal de mar",
-          "theoreticalQty": 6,
-          "realQty": 2,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Grenetina natural en polvo",
-          "theoreticalQty": 42,
-          "realQty": 14,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Fórmula Nootrópica 33Plus®",
-          "theoreticalQty": 30,
-          "realQty": 10,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Hojas de menta fresca",
-          "theoreticalQty": 15,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Agua purificada",
-          "theoreticalQty": 720,
-          "realQty": 0,
-          "unit": "ml",
-          "isFarm": false
-        }
-      ]
-    },
-    "Semana 41 (04 al 10 de Octubre de 2026)_day_0_Comida": {
-      "dayIdx": 0,
-      "mealType": "Comida",
-      "dispatchedAt": "11/10/2026 01:24 p.m.",
-      "headcount": 2,
-      "ratingStars": 5,
-      "digestionTolerance": "optima",
-      "sensoryTags": [
-        "✨ Sabor Excelente"
-      ],
-      "notes": "Servicio registrado conforme a disponibilidad real en Alacena.",
-      "repeatWeightModifier": 1.35,
-      "itemsDeducted": [
-        {
-          "name": "Calabacitas verdes tiernas de la granja",
-          "theoreticalQty": 600,
-          "realQty": 200,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Ajo fresco",
-          "theoreticalQty": 18,
-          "realQty": 6,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Aceite de oliva extra virgen VEVO",
-          "theoreticalQty": 90,
-          "realQty": 30,
-          "unit": "ml",
-          "isFarm": false
-        },
-        {
-          "name": "Fondo claro de pollo casero",
-          "theoreticalQty": 480,
-          "realQty": 0,
-          "unit": "ml",
-          "isFarm": false
-        },
-        {
-          "name": "Sal de mar",
-          "theoreticalQty": 17.4,
-          "realQty": 5.8,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Corte magro de Ribeye de res premium",
-          "theoreticalQty": 900,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Mantequilla de pastoreo",
-          "theoreticalQty": 79.8,
-          "realQty": 26.6,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Romero fresco",
-          "theoreticalQty": 9.6,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Ajo fresco machacado",
-          "theoreticalQty": 12,
-          "realQty": 4,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Espárragos verdes frescos de la granja",
-          "theoreticalQty": 480,
-          "realQty": 160,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Queso Parmesano artesanal",
-          "theoreticalQty": 60,
-          "realQty": 20,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Jugo de limón fresco de la granja",
-          "theoreticalQty": 24.6,
-          "realQty": 8.2,
-          "unit": "ml",
-          "isFarm": true
-        }
-      ]
-    },
-    "Semana 42 (11 al 17 de Octubre de 2026)_day_0_Desayuno": {
-      "dayIdx": 0,
-      "mealType": "Desayuno",
-      "dispatchedAt": "11/10/2026 04:07 p.m.",
-      "headcount": 2,
-      "ratingStars": 5,
-      "digestionTolerance": "optima",
-      "sensoryTags": [
-        "✨ Sabor Excelente"
-      ],
-      "notes": "Servicio registrado conforme a disponibilidad real en Alacena.",
-      "repeatWeightModifier": 1.35,
-      "itemsDeducted": [
-        {
-          "name": "Fresas frescas",
-          "theoreticalQty": 420,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Nuez de la India",
-          "theoreticalQty": 90,
-          "realQty": 30,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Semillas de chía orgánicas",
-          "theoreticalQty": 48,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Huevos orgánicos de pastoreo",
-          "theoreticalQty": 18,
-          "realQty": 6,
-          "unit": "piezas",
-          "isFarm": false
-        },
-        {
-          "name": "Queso Ricotta",
-          "theoreticalQty": 180,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Calabacitas verdes tiernas",
-          "theoreticalQty": 240,
-          "realQty": 6,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Cilantro fresco",
-          "theoreticalQty": 24,
-          "realQty": 8,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Mantequilla de pastoreo",
-          "theoreticalQty": 79.8,
-          "realQty": 26.6,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Sal de mar",
-          "theoreticalQty": 6,
-          "realQty": 2,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Grenetina natural en polvo",
-          "theoreticalQty": 42,
-          "realQty": 14,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Fórmula Nootrópica 33Plus®",
-          "theoreticalQty": 30,
-          "realQty": 10,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Agua purificada",
-          "theoreticalQty": 720,
-          "realQty": 120,
-          "unit": "ml",
-          "isFarm": false
-        }
-      ]
-    },
-    "Semana 42 (11 al 17 de Octubre de 2026)_day_0_Comida": {
-      "dayIdx": 0,
-      "mealType": "Comida",
-      "dispatchedAt": "11/10/2026 04:07 p.m.",
-      "headcount": 2,
-      "ratingStars": 5,
-      "digestionTolerance": "optima",
-      "sensoryTags": [
-        "✨ Sabor Excelente"
-      ],
-      "notes": "Servicio registrado conforme a disponibilidad real en Alacena.",
-      "repeatWeightModifier": 1.35,
-      "itemsDeducted": [
-        {
-          "name": "Calabacitas verdes tiernas",
-          "theoreticalQty": 360,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Cilantro fresco",
-          "theoreticalQty": 24,
-          "realQty": 8,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Fondo claro de pollo",
-          "theoreticalQty": 600,
-          "realQty": 0,
-          "unit": "ml",
-          "isFarm": false
-        },
-        {
-          "name": "Sal de mar",
-          "theoreticalQty": 15.6,
-          "realQty": 5.2,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Jugo de limón fresco",
-          "theoreticalQty": 24.6,
-          "realQty": 8.2,
-          "unit": "ml",
-          "isFarm": true
-        },
-        {
-          "name": "Hamburguesa de arrachera",
-          "theoreticalQty": 900,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Queso Gouda",
-          "theoreticalQty": 180,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Aguacate Hass fresco",
-          "theoreticalQty": 3,
-          "realQty": 1,
-          "unit": "piezas",
-          "isFarm": false
-        },
-        {
-          "name": "Mantequilla de pastoreo",
-          "theoreticalQty": 60,
-          "realQty": 20,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Espárragos verdes",
-          "theoreticalQty": 480,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Aceite de oliva extra virgen VEVO",
-          "theoreticalQty": 39.6,
-          "realQty": 13.2,
-          "unit": "ml",
-          "isFarm": false
-        }
-      ]
-    },
-    "Semana 43 (18 al 24 de Octubre de 2026)_day_0_Desayuno": {
-      "dayIdx": 0,
-      "mealType": "Desayuno",
-      "dispatchedAt": "16/10/2026 07:05 p.m.",
-      "headcount": 2,
-      "ratingStars": 5,
-      "digestionTolerance": "optima",
-      "sensoryTags": [
-        "✨ Sabor Excelente"
-      ],
-      "notes": "Servicio registrado conforme a disponibilidad real en Alacena.",
-      "repeatWeightModifier": 1.35,
-      "itemsDeducted": [
-        {
-          "name": "Fresas frescas",
-          "theoreticalQty": 240,
-          "realQty": 80,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Moras frescas",
-          "theoreticalQty": 180,
-          "realQty": 60,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Semillas de chía orgánicas",
-          "theoreticalQty": 48,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Nueces de Castilla",
-          "theoreticalQty": 60,
-          "realQty": 20,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Huevos orgánicos de pastoreo",
-          "theoreticalQty": 18,
-          "realQty": 5,
-          "unit": "piezas",
-          "isFarm": false
-        },
-        {
-          "name": "Espinacas frescas de la granja",
-          "theoreticalQty": 240,
-          "realQty": 80,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Jitomate Saladet fresco",
-          "theoreticalQty": 480,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Queso de cabra suave artesanal",
-          "theoreticalQty": 120,
-          "realQty": 40,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Mantequilla de pastoreo",
-          "theoreticalQty": 60,
-          "realQty": 20,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Sal de mar",
-          "theoreticalQty": 6,
-          "realQty": 2,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Grenetina natural en polvo",
-          "theoreticalQty": 42,
-          "realQty": 14,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Fórmula Nootrópica 33Plus®",
-          "theoreticalQty": 30,
-          "realQty": 10,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Agua purificada",
-          "theoreticalQty": 720,
-          "realQty": 60,
-          "unit": "ml",
-          "isFarm": false
-        }
-      ]
-    },
-    "Semana 43 (18 al 24 de Octubre de 2026)_day_0_Comida": {
-      "dayIdx": 0,
-      "mealType": "Comida",
-      "dispatchedAt": "16/10/2026 07:05 p.m.",
-      "headcount": 2,
-      "ratingStars": 5,
-      "digestionTolerance": "optima",
-      "sensoryTags": [
-        "✨ Sabor Excelente"
-      ],
-      "notes": "Servicio registrado conforme a disponibilidad real en Alacena.",
-      "repeatWeightModifier": 1.35,
-      "itemsDeducted": [
-        {
-          "name": "Coliflor fresca",
-          "theoreticalQty": 480,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Ajo fresco",
-          "theoreticalQty": 36,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Fondo claro de pollo",
-          "theoreticalQty": 480,
-          "realQty": 0,
-          "unit": "ml",
-          "isFarm": false
-        },
-        {
-          "name": "Sal de mar",
-          "theoreticalQty": 15.6,
-          "realQty": 5.2,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Aceite de oliva extra virgen VEVO",
-          "theoreticalQty": 34.8,
-          "realQty": 11.6,
-          "unit": "ml",
-          "isFarm": false
-        },
-        {
-          "name": "Corte magro de Ribeye de res premium",
-          "theoreticalQty": 900,
-          "realQty": 0,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Mantequilla de pastoreo",
-          "theoreticalQty": 109.2,
-          "realQty": 36.4,
-          "unit": "g",
-          "isFarm": false
-        },
-        {
-          "name": "Romero fresco",
-          "theoreticalQty": 9.6,
-          "realQty": 3.2,
-          "unit": "g",
-          "isFarm": true
-        },
-        {
-          "name": "Chayotes tiernos",
-          "theoreticalQty": 2,
-          "realQty": 0,
-          "unit": "piezas",
-          "isFarm": false
-        }
-      ]
-    },
     "Semana 47 (15 al 21 de Noviembre de 2026)_day_0_Desayuno": {
       "dispatchedAt": "19/11/2026 09:30",
       "dayIdx": 0,
@@ -2834,5 +2222,6 @@
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Desayuno": 6,
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Comida": 4,
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Cena": 2
-  }
+  },
+  "api_saved_epoch": 1795901337.7241569
 }
