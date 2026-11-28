@@ -1,5 +1,5 @@
 // NutriKeto Atelier Service Worker - Governance Rule RULE-2026-CROSS-DEVICE-MIRROR-001
-const CACHE_NAME = 'nutriketo-v36-6-rev29-s49-egm-generator-fix';
+const CACHE_NAME = 'nutriketo-v36-6-rev30-s49-active-synced';
 
 const ASSETS_TO_CACHE = [
   './',

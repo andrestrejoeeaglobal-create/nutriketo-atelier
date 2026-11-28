@@ -10,10 +10,11 @@
   "sams_ticket_date": "2026-11-19",
   "sams_ticket_store": "Sam's Club Querétaro + Bodega Aurrera Tasquillo + Mercado Local",
   "sams_ticket_total_mxn": 5127.48,
-  "extracted_from": "Google Chrome LocalStorage LevelDB (017170.ldb, seq=286761)",
-  "leveldb_seq": 289500,
-  "updated_at": "2026-11-21T06:12:39.939505",
-  "activeWeek": "Semana 48 (22 al 28 de Noviembre de 2026)",
+  "extracted_from": "Google Chrome LocalStorage LevelDB (017423.log, seq=296722)",
+  "leveldb_seq": 296722,
+  "updated_at": "2026-11-28T11:31:49.928136",
+  "v69_egm_button_cert_rev27": true,
+  "activeWeek": "Semana 49 (29 de Noviembre al 05 de Diciembre de 2026)",
   "activeDiners": 6,
   "selectedHarvest": [
     "Nopales",
@@ -52,252 +53,252 @@
     "Queso doble crema"
   ],
   "pantryStock": {
-    "Mantequilla": 450,
-    "Mostaza": 0,
+    "Flat steak": 1930,
+    "Lomo de salmón": 1470,
+    "Huevo": 210,
+    "Pechuga de pavo": 1400,
+    "Atún en agua": 1400,
+    "Pollo entero": 1,
+    "Fajitas de mojarra": 2000,
+    "Sardinas": 1600,
+    "Carne molida": 400,
+    "Pechuga de pollo": 0,
+    "Filete de atún": 0,
     "Queso cottage": 5760,
+    "Queso mozzarella": 2260,
     "Yogur griego": 2300,
     "Queso Philadelphia": 900,
-    "Mayonesa": 1100,
-    "Queso manchego": 400,
-    "Salsa BBQ": 550,
+    "Mantequilla": 450,
     "Leche de coco": 500,
+    "Queso manchego": 400,
+    "Queso parmesano": 100,
+    "Queso ricotta": 0,
+    "Fresas": 1814,
+    "Zarzamora": 510,
+    "Frambuesas": 0,
+    "Champiñón": 700,
+    "Germinado": 500,
+    "Lechuga": 4,
+    "Tomate": 1000,
+    "Ejotes": 500,
+    "Jitomate": 13,
+    "Morrón": 9,
+    "Calabacitas": 1200,
+    "Cebolla": 9,
+    "Aguacate": 6,
+    "Pepino": 1200,
+    "Brócoli": 1000,
+    "Coliflor": 600,
+    "Albahaca fresca": 100,
+    "Manzanilla": 112,
+    "Apio": 200,
+    "Espinacas": 0,
+    "Espárragos": 0,
+    "Flor de calabaza": 0,
+    "Mayonesa": 1100,
+    "Grenetina": 168,
+    "Coco rallado": 300,
+    "Ajonjolí": 200,
+    "Anís estrella": 50,
+    "Premezcla navideña de manzana y especias": 250,
+    "Botella de agua": 160,
+    "Nuez de la India": 1000,
+    "Aceite de coco": 800,
+    "Semillas y nueces mixtas": 400,
+    "Nueces mixtas": 400,
+    "Almendras fileteadas": 100,
+    "Pistaches": 50,
+    "Aceite de oliva": 0,
+    "Sal de mar": 1000,
+    "Canela molida": 725,
+    "Extracto de vainilla": 376,
+    "Salsa de soya": 250,
+    "Vinagre de vino tinto": 250,
+    "Bicarbonato de sodio": 227,
+    "Flor de Jamaica molida en polvo": 200,
+    "Microdyn": 200,
+    "Aceitunas manzanilla": 175,
+    "Ajo": 150,
+    "Pimienta negra": 124,
+    "Alcaparras": 110,
+    "Polvo para hornear": 100,
+    "Orégano": 98,
+    "Cúrcuma": 82,
+    "Achiote": 75,
+    "Sal con ajo": 52,
+    "Cebolla en polvo": 50,
+    "Clavo de olor": 48,
+    "Comino": 47,
+    "Té chai": 38,
+    "Hierbas finas": 13,
+    "Tomillo": 8,
+    "Chile güero": 0,
+    "Hojas de laurel": 0,
+    "Mostaza": 0,
+    "33Plus®": 100,
+    "34Plus®": 100,
+    "Chile serrano": 250,
+    "Rajas de jalapeño": 314,
+    "Tajín": 200,
+    "Café colombiano": 100,
+    "Salsa inglesa": 200,
+    "Manteca de cerdo": 0,
+    "Salsa BBQ": 550,
     "Leche evaporada": 960,
     "Leche": 960,
     "Salsa cátsup": 2600,
-    "Queso mozzarella": 2260,
-    "Botella de agua": 160,
-    "Queso parmesano": 100,
-    "Flat steak": 1930,
-    "Lomo de salmón": 1470,
-    "Carne molida": 400,
-    "Fajitas de mojarra": 2000,
-    "Filete de atún": 0,
-    "Jitomate": 13,
-    "Morrón": 9,
-    "Pechuga de pollo": 0,
-    "Flor de calabaza": 0,
-    "Calabacitas": 1200,
-    "Cebolla": 9,
-    "Lechuga": 4,
-    "Ejotes": 500,
-    "Tomate": 1000,
-    "Aguacate": 6,
-    "Zarzamora": 510,
-    "Champiñón": 700,
-    "Pistaches": 50,
-    "Nuez de la India": 1000,
     "Cacahuate enchilado": 1200,
-    "Semillas y nueces mixtas": 400,
     "Granola": 100,
-    "Té chai": 38,
-    "Hierbas finas": 13,
     "Harina de trigo": 1500,
     "Harina para hot cakes": 500,
-    "Cebolla en polvo": 50,
-    "Sal con ajo": 52,
-    "Canela molida": 725,
-    "Alcaparras": 110,
-    "Extracto de vainilla": 376,
-    "Microdyn": 200,
     "Cerezas": 260,
-    "Tajín": 200,
     "Miguelito": 100,
     "Chamoy": 300,
-    "Bicarbonato de sodio": 227,
-    "Achiote": 75,
-    "Polvo para hornear": 100,
-    "Aceitunas manzanilla": 175,
     "Chocolate para cobertura": 165,
     "Concentrado de caldo de pollo en polvo": 250,
-    "Café colombiano": 100,
     "Vinagre balsámico": 200,
     "Jugo Maggi": 200,
-    "Salsa inglesa": 200,
-    "Salsa de soya": 250,
-    "Vinagre de vino tinto": 250,
-    "Aceite de oliva": 0,
-    "Flor de Jamaica molida en polvo": 200,
-    "Almendras fileteadas": 100,
-    "Hojas de laurel": 0,
-    "Orégano": 98,
-    "Tomillo": 8,
-    "Pimienta negra": 124,
-    "Comino": 47,
-    "Clavo de olor": 48,
-    "Ajonjolí": 200,
-    "Manzanilla": 112,
-    "Cúrcuma": 82,
-    "Sal de mar": 1000,
-    "Manteca de cerdo": 0,
-    "Aceite de coco": 800,
     "Tang": 104,
-    "Atún en agua": 1400,
-    "Sardinas": 1600,
-    "Rajas de jalapeño": 314,
     "Harina Power Cakes": 1000,
     "Hojuelas de avena": 100,
     "Maíz palomero": 100,
     "Lentejas": 100,
     "Quinoa": 100,
-    "Chile güero": 0,
     "Palomitas para microondas": 600,
-    "Grenetina": 168,
     "Saborizante para arroz": 48,
-    "Huevo": 210,
-    "Espinacas": 0,
-    "Espárragos": 0,
-    "Fresas": 1814,
-    "Frambuesas": 0,
-    "Queso ricotta": 0,
     "Chile chipotle": 1320,
     "Frijol pinto": 1,
-    "Pollo entero": 1,
-    "Pechuga de pavo": 1400,
-    "Germinado": 500,
-    "Coliflor": 600,
-    "Pepino": 1200,
-    "Brócoli": 1000,
-    "Ajo": 150,
-    "Nueces mixtas": 400,
-    "Apio": 200,
-    "33Plus®": 100,
-    "34Plus®": 100,
     "Crema ácida": 900,
     "Queso de cabra": 0,
-    "Queso doble crema": 0,
-    "Albahaca fresca": 100,
-    "Coco rallado": 300,
-    "Premezcla navideña de manzana y especias": 250,
-    "Anís estrella": 50,
-    "Chile serrano": 250
+    "Queso doble crema": 0
   },
   "pantryCardUnits": {
-    "Mantequilla": "g",
-    "Mostaza": "g",
+    "Flat steak": "g",
+    "Lomo de salmón": "g",
+    "Huevo": "piezas",
+    "Pechuga de pavo": "g",
+    "Atún en agua": "g",
+    "Pollo entero": "piezas",
+    "Fajitas de mojarra": "g",
+    "Sardinas": "g",
+    "Carne molida": "g",
+    "Pechuga de pollo": "g",
+    "Filete de atún": "g",
     "Queso cottage": "g",
+    "Queso mozzarella": "g",
     "Yogur griego": "g",
     "Queso Philadelphia": "g",
-    "Mayonesa": "g",
-    "Queso manchego": "g",
-    "Salsa BBQ": "g",
+    "Mantequilla": "g",
     "Leche de coco": "ml",
+    "Queso manchego": "g",
+    "Queso parmesano": "g",
+    "Queso ricotta": "g",
+    "Fresas": "g",
+    "Zarzamora": "g",
+    "Frambuesas": "g",
+    "Champiñón": "g",
+    "Germinado": "g",
+    "Lechuga": "piezas",
+    "Tomate": "g",
+    "Ejotes": "g",
+    "Jitomate": "piezas",
+    "Morrón": "piezas",
+    "Calabacitas": "g",
+    "Cebolla": "piezas",
+    "Aguacate": "piezas",
+    "Pepino": "g",
+    "Brócoli": "g",
+    "Coliflor": "g",
+    "Albahaca fresca": "g",
+    "Manzanilla": "g",
+    "Apio": "g",
+    "Espinacas": "g",
+    "Espárragos": "g",
+    "Flor de calabaza": "manojo",
+    "Mayonesa": "g",
+    "Grenetina": "g",
+    "Coco rallado": "g",
+    "Ajonjolí": "g",
+    "Anís estrella": "g",
+    "Premezcla navideña de manzana y especias": "g",
+    "Botella de agua": "piezas",
+    "Nuez de la India": "g",
+    "Aceite de coco": "g",
+    "Semillas y nueces mixtas": "g",
+    "Nueces mixtas": "g",
+    "Almendras fileteadas": "g",
+    "Pistaches": "g",
+    "Aceite de oliva": "ml",
+    "Sal de mar": "g",
+    "Canela molida": "g",
+    "Extracto de vainilla": "ml",
+    "Salsa de soya": "ml",
+    "Vinagre de vino tinto": "ml",
+    "Bicarbonato de sodio": "g",
+    "Flor de Jamaica molida en polvo": "g",
+    "Microdyn": "ml",
+    "Aceitunas manzanilla": "g",
+    "Ajo": "g",
+    "Pimienta negra": "g",
+    "Alcaparras": "g",
+    "Polvo para hornear": "g",
+    "Orégano": "g",
+    "Cúrcuma": "g",
+    "Achiote": "g",
+    "Sal con ajo": "g",
+    "Cebolla en polvo": "g",
+    "Clavo de olor": "g",
+    "Comino": "g",
+    "Té chai": "g",
+    "Hierbas finas": "g",
+    "Tomillo": "g",
+    "Chile güero": "g",
+    "Hojas de laurel": "g",
+    "Mostaza": "g",
+    "33Plus®": "g",
+    "34Plus®": "g",
+    "Chile serrano": "g",
+    "Rajas de jalapeño": "g",
+    "Tajín": "g",
+    "Café colombiano": "g",
+    "Salsa inglesa": "ml",
+    "Manteca de cerdo": "g",
+    "Salsa BBQ": "g",
     "Leche evaporada": "ml",
     "Leche": "ml",
     "Salsa cátsup": "g",
-    "Queso mozzarella": "g",
-    "Botella de agua": "piezas",
-    "Queso parmesano": "g",
-    "Flat steak": "g",
-    "Lomo de salmón": "g",
-    "Carne molida": "g",
-    "Fajitas de mojarra": "g",
-    "Filete de atún": "g",
-    "Jitomate": "piezas",
-    "Morrón": "piezas",
-    "Pechuga de pollo": "g",
-    "Flor de calabaza": "manojo",
-    "Calabacitas": "g",
-    "Cebolla": "piezas",
-    "Lechuga": "piezas",
-    "Ejotes": "g",
-    "Tomate": "g",
-    "Aguacate": "piezas",
-    "Zarzamora": "g",
-    "Champiñón": "g",
-    "Pistaches": "g",
-    "Nuez de la India": "g",
     "Cacahuate enchilado": "g",
-    "Semillas y nueces mixtas": "g",
     "Granola": "g",
-    "Té chai": "g",
-    "Hierbas finas": "g",
     "Harina de trigo": "g",
     "Harina para hot cakes": "g",
-    "Cebolla en polvo": "g",
-    "Sal con ajo": "g",
-    "Canela molida": "g",
-    "Alcaparras": "g",
-    "Extracto de vainilla": "ml",
-    "Microdyn": "ml",
     "Cerezas": "g",
-    "Tajín": "g",
     "Miguelito": "g",
     "Chamoy": "ml",
-    "Bicarbonato de sodio": "g",
-    "Achiote": "g",
-    "Polvo para hornear": "g",
-    "Aceitunas manzanilla": "g",
     "Chocolate para cobertura": "g",
     "Concentrado de caldo de pollo en polvo": "g",
-    "Café colombiano": "g",
     "Vinagre balsámico": "ml",
     "Jugo Maggi": "ml",
-    "Salsa inglesa": "ml",
-    "Salsa de soya": "ml",
-    "Vinagre de vino tinto": "ml",
-    "Aceite de oliva": "ml",
-    "Flor de Jamaica molida en polvo": "g",
-    "Almendras fileteadas": "g",
-    "Hojas de laurel": "g",
-    "Orégano": "g",
-    "Tomillo": "g",
-    "Pimienta negra": "g",
-    "Comino": "g",
-    "Clavo de olor": "g",
-    "Ajonjolí": "g",
-    "Manzanilla": "g",
-    "Cúrcuma": "g",
-    "Sal de mar": "g",
-    "Manteca de cerdo": "g",
-    "Aceite de coco": "g",
     "Tang": "g",
-    "Atún en agua": "g",
-    "Sardinas": "g",
-    "Rajas de jalapeño": "g",
     "Harina Power Cakes": "g",
     "Hojuelas de avena": "g",
     "Maíz palomero": "g",
     "Lentejas": "g",
     "Quinoa": "g",
-    "Chile güero": "g",
     "Palomitas para microondas": "g",
-    "Grenetina": "g",
     "Saborizante para arroz": "g",
-    "Huevo": "piezas",
-    "Espinacas": "g",
-    "Espárragos": "g",
-    "Fresas": "g",
-    "Frambuesas": "g",
-    "Queso ricotta": "g",
     "Chile chipotle": "g",
     "Frijol pinto": "costal / bolsa institucional",
-    "Pollo entero": "piezas",
-    "Pechuga de pavo": "g",
-    "Germinado": "g",
-    "Coliflor": "g",
-    "Pepino": "g",
-    "Brócoli": "g",
-    "Ajo": "g",
-    "Nueces mixtas": "g",
-    "Apio": "g",
-    "33Plus®": "g",
-    "34Plus®": "g",
     "Crema ácida": "g",
     "Queso de cabra": "g",
-    "Queso doble crema": "g",
-    "Albahaca fresca": "g",
-    "Coco rallado": "g",
-    "Premezcla navideña de manzana y especias": "g",
-    "Anís estrella": "g",
-    "Chile serrano": "g"
+    "Queso doble crema": "g"
   },
   "pantryStockInventory": {
     "sku-001-mantequilla": {
       "item_num": 1,
       "name": "Mantequilla",
-      "stock": 90,
+      "stock": 450,
       "unit": "g",
-      "packaging": "90 g",
+      "packaging": "450 g",
       "status": "canonical",
       "category": "🧀 Lácteos y Quesos (Sin Gluten — Keto)",
       "reason": null
@@ -315,9 +316,9 @@
       "sku_code": "Costco-9636-COTTAGE",
       "ticket_id": "9636",
       "name": "Queso cottage",
-      "stock": 0,
+      "stock": 5760,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "5760 g",
       "status": "canonical"
     },
     "sku-004-yogur-griego": {
@@ -325,9 +326,9 @@
       "sku_code": "Costco-9636-YOGHURT",
       "ticket_id": "9636",
       "name": "Yogur griego",
-      "stock": 500,
+      "stock": 2300,
       "unit": "g",
-      "packaging": "500 g",
+      "packaging": "2300 g",
       "status": "canonical",
       "category": "🧀 Lácteos y Quesos (Sin Gluten — Keto)",
       "reason": null
@@ -335,17 +336,17 @@
     "sku-005-queso-philadelphia": {
       "item_num": 5,
       "name": "Queso Philadelphia",
-      "stock": 180,
+      "stock": 900,
       "unit": "g",
-      "packaging": "180 g",
+      "packaging": "900 g",
       "status": "canonical"
     },
     "sku-007-mayonesa": {
       "item_num": 7,
       "name": "Mayonesa",
-      "stock": 50,
+      "stock": 1100,
       "unit": "g",
-      "packaging": "50 g",
+      "packaging": "1100 g",
       "status": "canonical"
     },
     "sku-008-queso-manchego": {
@@ -405,17 +406,17 @@
     "sku-015-queso-mozzarella": {
       "item_num": 15,
       "name": "Queso mozzarella",
-      "stock": 0,
+      "stock": 2260,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "2260 g",
       "status": "canonical"
     },
     "sku-019-botella-de-agua": {
       "item_num": 19,
       "name": "Botella de agua",
-      "stock": 80,
+      "stock": 160,
       "unit": "piezas",
-      "packaging": "80 piezas",
+      "packaging": "160 piezas",
       "status": "canonical",
       "category": "🌶️ Chiles, Condimentos e Infusiones",
       "reason": null
@@ -431,9 +432,9 @@
     "sku-021-flat-steak": {
       "item_num": 21,
       "name": "Flat steak",
-      "stock": 0,
+      "stock": 1930,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "1930 g",
       "status": "canonical",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "reason": null
@@ -441,9 +442,9 @@
     "sku-023-lomo-de-salmon": {
       "item_num": 23,
       "name": "Lomo de salmón",
-      "stock": 0,
+      "stock": 1470,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "1470 g",
       "status": "canonical",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "reason": null
@@ -479,17 +480,17 @@
     "sku-027-jitomate": {
       "item_num": 27,
       "name": "Jitomate",
-      "stock": 5,
+      "stock": 13,
       "unit": "piezas",
-      "packaging": "5 piezas",
+      "packaging": "13 piezas",
       "status": "canonical"
     },
     "sku-028-morron": {
       "item_num": 28,
       "name": "Morrón",
-      "stock": 3,
+      "stock": 9,
       "unit": "piezas",
-      "packaging": "3 piezas",
+      "packaging": "9 piezas",
       "status": "canonical"
     },
     "sku-029-pechuga-de-pollo": {
@@ -513,17 +514,17 @@
     "sku-032-calabaza": {
       "item_num": 32,
       "name": "Calabacitas",
-      "stock": 200,
+      "stock": 1200,
       "unit": "g",
-      "packaging": "200 g",
+      "packaging": "1200 g",
       "status": "canonical"
     },
     "sku-033-cebolla": {
       "item_num": 33,
       "name": "Cebolla",
-      "stock": 4,
+      "stock": 9,
       "unit": "piezas",
-      "packaging": "4 piezas",
+      "packaging": "9 piezas",
       "status": "canonical"
     },
     "sku-034-lechuga": {
@@ -531,33 +532,33 @@
       "sku_code": "Costco-9636-LECHUGA",
       "ticket_id": "9636",
       "name": "Lechuga",
-      "stock": 1,
+      "stock": 4,
       "unit": "piezas",
-      "packaging": "1 piezas",
+      "packaging": "4 piezas",
       "status": "canonical"
     },
     "sku-035-ejotes": {
       "item_num": 35,
       "name": "Ejotes",
-      "stock": 0,
+      "stock": 500,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "500 g",
       "status": "canonical"
     },
     "sku-036-tomate": {
       "item_num": 36,
       "name": "Tomate",
-      "stock": 0,
+      "stock": 1000,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "1000 g",
       "status": "canonical"
     },
     "sku-038-aguacate": {
       "item_num": 38,
       "name": "Aguacate",
-      "stock": 1,
+      "stock": 6,
       "unit": "piezas",
-      "packaging": "1 piezas",
+      "packaging": "6 piezas",
       "status": "canonical"
     },
     "sku-039-zarzamora": {
@@ -565,9 +566,9 @@
       "sku_code": "Costco-9636-ZARZ",
       "ticket_id": "9636",
       "name": "Zarzamora",
-      "stock": 0,
+      "stock": 510,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "510 g",
       "status": "canonical",
       "category": "🍓 Frutas de Bajo Índice Glucémico",
       "reason": null
@@ -577,9 +578,9 @@
       "sku_code": "98971",
       "ticket_desc": "HONGO PORTO",
       "name": "Champiñón",
-      "stock": 0,
+      "stock": 700,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "700 g",
       "status": "canonical"
     },
     "sku-042-pistaches": {
@@ -705,7 +706,7 @@
       "name": "Microdyn",
       "stock": 200,
       "unit": "ml",
-      "packaging": "2 envases de 100 ml",
+      "packaging": "200 ml",
       "status": "canonical"
     },
     "sku-057-cerezas": {
@@ -722,7 +723,7 @@
       "name": "Tajín",
       "stock": 200,
       "unit": "g",
-      "packaging": "2 envases de 100 g",
+      "packaging": "200 g",
       "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
       "reason": "Sazonador con chile e irritantes de mucosa gástrica (Excluido por Regla 0 Picante)."
@@ -924,17 +925,17 @@
     "sku-084-ajonjoli": {
       "item_num": 84,
       "name": "Ajonjolí",
-      "stock": 0,
+      "stock": 200,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "200 g",
       "status": "canonical"
     },
     "sku-085-manzanilla": {
       "item_num": 85,
       "name": "Manzanilla",
-      "stock": 12,
+      "stock": 112,
       "unit": "g",
-      "packaging": "12 g",
+      "packaging": "112 g",
       "status": "canonical"
     },
     "sku-086-curcuma": {
@@ -985,9 +986,9 @@
     "sku-092-atun-en-agua": {
       "item_num": 92,
       "name": "Atún en agua",
-      "stock": 560,
+      "stock": 1400,
       "unit": "g",
-      "packaging": "560 g",
+      "packaging": "1400 g",
       "status": "canonical"
     },
     "sku-093-sardinas": {
@@ -1003,7 +1004,7 @@
       "name": "Rajas de jalapeño",
       "stock": 314,
       "unit": "g",
-      "packaging": "2 envases de 157 g",
+      "packaging": "314 g",
       "status": "prohibited",
       "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
       "reason": "Picante irritante de mucosa gástrica / Capsaicina (Excluido por Regla 0 Picante)."
@@ -1073,9 +1074,9 @@
     "sku-102-grenetina": {
       "item_num": 102,
       "name": "Grenetina",
-      "stock": 56,
+      "stock": 168,
       "unit": "g",
-      "packaging": "56 g",
+      "packaging": "168 g",
       "status": "canonical"
     },
     "sku-103-saborizante-para-arroz": {
@@ -1090,9 +1091,9 @@
     "sku-104-huevo": {
       "item_num": 104,
       "name": "Huevo",
-      "stock": 120,
+      "stock": 210,
       "unit": "piezas",
-      "packaging": "120 piezas",
+      "packaging": "210 piezas",
       "status": "canonical",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "reason": null
@@ -1147,11 +1148,11 @@
       "sku_code": "88587",
       "ticket_desc": "FRESA",
       "name": "Fresas",
-      "stock": 0,
+      "stock": 1814,
       "quantity_commercial": 1,
       "commercial_unit": "caja_1000",
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "1814 g",
       "category": "🍓 Frutas de Bajo Índice Glucémico",
       "status": "canonical"
     },
@@ -1214,9 +1215,9 @@
     "pollo-entero": {
       "item_num": 316,
       "name": "Pollo entero",
-      "stock": 6,
+      "stock": 1,
       "unit": "piezas",
-      "packaging": "6 piezas",
+      "packaging": "1 piezas",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "status": "canonical",
       "reason": null
@@ -1231,6 +1232,36 @@
       "status": "canonical",
       "reason": null
     },
+    "sku-324-brocoli": {
+      "item_num": 324,
+      "name": "Brócoli",
+      "stock": 1000,
+      "unit": "g",
+      "packaging": "1000 g",
+      "category": "🥬 Verduras, Hortalizas y Frescos",
+      "status": "canonical",
+      "reason": null
+    },
+    "sku-325-coliflor": {
+      "item_num": 325,
+      "name": "Coliflor",
+      "stock": 600,
+      "unit": "g",
+      "packaging": "600 g",
+      "category": "🥬 Verduras, Hortalizas y Frescos",
+      "status": "canonical",
+      "reason": null
+    },
+    "sku-326-pepino": {
+      "item_num": 326,
+      "name": "Pepino",
+      "stock": 1200,
+      "unit": "g",
+      "packaging": "1200 g",
+      "category": "🥬 Verduras, Hortalizas y Frescos",
+      "status": "canonical",
+      "reason": null
+    },
     "sku-327-apio": {
       "item_num": 327,
       "name": "Apio",
@@ -1238,6 +1269,56 @@
       "unit": "g",
       "packaging": "200 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
+      "status": "canonical",
+      "reason": null
+    },
+    "sku-328-albahaca-fresca": {
+      "item_num": 328,
+      "name": "Albahaca fresca",
+      "stock": 100,
+      "unit": "g",
+      "packaging": "100 g",
+      "category": "🥬 Verduras, Hortalizas y Frescos",
+      "status": "canonical",
+      "reason": null
+    },
+    "sku-329-coco-rallado": {
+      "item_num": 329,
+      "name": "Coco rallado",
+      "stock": 300,
+      "unit": "g",
+      "packaging": "300 g",
+      "category": "🥑 Grasas, Aceites y Semillas",
+      "status": "canonical",
+      "reason": null
+    },
+    "sku-330-anis-estrella": {
+      "item_num": 330,
+      "name": "Anís estrella",
+      "stock": 50,
+      "unit": "g",
+      "packaging": "50 g",
+      "category": "🌶️ Chiles, Condimentos e Infusiones",
+      "status": "canonical",
+      "reason": null
+    },
+    "sku-331-chile-serrano": {
+      "item_num": 331,
+      "name": "Chile serrano",
+      "stock": 250,
+      "unit": "g",
+      "packaging": "250 g",
+      "category": "🛑 Insumos No Sugeridos / Cuarentena (No usar en Protocolo Cetogénico)",
+      "status": "prohibited",
+      "reason": "Picante irritante de mucosa gástrica / Capsaicina (Excluido por Regla Inmutable 0 Picante [R1])."
+    },
+    "sku-332-premezcla-ponche-manzana": {
+      "item_num": 332,
+      "name": "Premezcla navideña de manzana y especias",
+      "stock": 250,
+      "unit": "g",
+      "packaging": "250 g",
+      "category": "🌶️ Chiles, Condimentos e Infusiones",
       "status": "canonical",
       "reason": null
     },
@@ -1284,25 +1365,25 @@
       "status": "canonical"
     },
     "multisinergix": {
-      "name": "MultiSinergix®",
+      "name": "33Plus®",
       "stock": 0,
       "unit": "g",
       "status": "canonical"
     },
     "aminosinergix": {
-      "name": "AminoSinergix®",
+      "name": "34Plus®",
       "stock": 0,
       "unit": "g",
       "status": "canonical"
     },
     "33plus": {
-      "name": "MultiSinergix®",
+      "name": "33Plus®",
       "stock": 0,
       "unit": "g",
       "status": "canonical"
     },
     "34plus": {
-      "name": "AminoSinergix®",
+      "name": "34Plus®",
       "stock": 0,
       "unit": "g",
       "status": "canonical"
@@ -1317,9 +1398,9 @@
       "item_num": 318,
       "ticket_desc": "FAJITAS PAVO",
       "name": "Pechuga de pavo",
-      "stock": 0,
+      "stock": 1400,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "1400 g",
       "category": "🥩 Carnes, Pescados y Proteínas",
       "status": "canonical",
       "reason": null
@@ -1328,65 +1409,65 @@
       "item_num": 319,
       "ticket_desc": "GERMINADO",
       "name": "Germinado",
-      "stock": 0,
+      "stock": 500,
       "unit": "g",
-      "packaging": "0 g",
+      "packaging": "500 g",
       "category": "🥬 Verduras, Hortalizas y Frescos",
-      "status": "canonical",
-      "reason": null
-    },
-    "coliflor": {
-      "item_num": 320,
-      "name": "Coliflor",
-      "stock": 0,
-      "unit": "g",
-      "packaging": "0 g",
-      "category": "🥬 Verduras, Hortalizas y Frescos",
-      "status": "canonical",
-      "reason": null
-    },
-    "pepino": {
-      "item_num": 322,
-      "name": "Pepino",
-      "stock": 1,
-      "unit": "piezas",
-      "packaging": "1 piezas",
-      "category": "🥬 Verduras, Hortalizas y Frescos",
-      "status": "canonical",
-      "reason": null
-    },
-    "brocoli": {
-      "item_num": 322,
-      "name": "Brocoli",
-      "stock": 0,
-      "unit": "g",
-      "packaging": "0 g",
-      "category": "🥬 Verduras, Hortalizas y Frescos",
-      "status": "canonical",
-      "reason": null
-    },
-    "sku-332-premezcla-ponche-manzana": {
-      "item_num": 332,
-      "name": "Premezcla navideña de manzana y especias",
-      "stock": 250,
-      "unit": "g",
-      "packaging": "250 g",
-      "category": "🌶️ Chiles, Condimentos e Infusiones",
       "status": "canonical",
       "reason": null
     }
   },
   "auditorPantryStock": {
-    "Mantequilla": [
-      450.0,
+    "Flat steak": [
+      1930.0,
       "g"
     ],
-    "Mostaza": [
+    "Lomo de salmón": [
+      1470.0,
+      "g"
+    ],
+    "Huevo": [
+      210.0,
+      "piezas"
+    ],
+    "Pechuga de pavo": [
+      1400.0,
+      "g"
+    ],
+    "Atún en agua": [
+      1400.0,
+      "g"
+    ],
+    "Pollo entero": [
+      1.0,
+      "piezas"
+    ],
+    "Fajitas de mojarra": [
+      2000.0,
+      "g"
+    ],
+    "Sardinas": [
+      1600.0,
+      "g"
+    ],
+    "Carne molida": [
+      400.0,
+      "g"
+    ],
+    "Pechuga de pollo": [
+      0.0,
+      "g"
+    ],
+    "Filete de atún": [
       0.0,
       "g"
     ],
     "Queso cottage": [
       5760.0,
+      "g"
+    ],
+    "Queso mozzarella": [
+      2260.0,
       "g"
     ],
     "Yogur griego": [
@@ -1397,48 +1478,56 @@
       900.0,
       "g"
     ],
-    "Mayonesa": [
-      1100.0,
-      "g"
-    ],
-    "Queso manchego": [
-      400.0,
+    "Mantequilla": [
+      450.0,
       "g"
     ],
     "Leche de coco": [
       500.0,
       "ml"
     ],
-    "Queso mozzarella": [
-      2260.0,
+    "Queso manchego": [
+      400.0,
       "g"
-    ],
-    "Botella de agua": [
-      160.0,
-      "piezas"
     ],
     "Queso parmesano": [
       100.0,
       "g"
     ],
-    "Flat steak": [
-      1930.0,
-      "g"
-    ],
-    "Lomo de salmón": [
-      1470.0,
-      "g"
-    ],
-    "Carne molida": [
-      400.0,
-      "g"
-    ],
-    "Fajitas de mojarra": [
-      2000.0,
-      "g"
-    ],
-    "Filete de atún": [
+    "Queso ricotta": [
       0.0,
+      "g"
+    ],
+    "Fresas": [
+      1814.0,
+      "g"
+    ],
+    "Zarzamora": [
+      510.0,
+      "g"
+    ],
+    "Frambuesas": [
+      0.0,
+      "g"
+    ],
+    "Champiñón": [
+      700.0,
+      "g"
+    ],
+    "Germinado": [
+      500.0,
+      "g"
+    ],
+    "Lechuga": [
+      4.0,
+      "piezas"
+    ],
+    "Tomate": [
+      1000.0,
+      "g"
+    ],
+    "Ejotes": [
+      500.0,
       "g"
     ],
     "Jitomate": [
@@ -1449,14 +1538,6 @@
       9.0,
       "piezas"
     ],
-    "Pechuga de pollo": [
-      0.0,
-      "g"
-    ],
-    "Flor de calabaza": [
-      0.0,
-      "manojo"
-    ],
     "Calabacitas": [
       1200.0,
       "g"
@@ -1465,40 +1546,180 @@
       9.0,
       "piezas"
     ],
-    "Lechuga": [
-      4.0,
-      "piezas"
-    ],
-    "Ejotes": [
-      500.0,
-      "g"
-    ],
-    "Tomate": [
-      1000.0,
-      "g"
-    ],
     "Aguacate": [
       6.0,
       "piezas"
     ],
-    "Zarzamora": [
-      510.0,
+    "Pepino": [
+      1200.0,
       "g"
     ],
-    "Champiñón": [
-      700.0,
+    "Brócoli": [
+      1000.0,
+      "g"
+    ],
+    "Coliflor": [
+      600.0,
+      "g"
+    ],
+    "Albahaca fresca": [
+      100.0,
+      "g"
+    ],
+    "Manzanilla": [
+      112.0,
+      "g"
+    ],
+    "Apio": [
+      200.0,
+      "g"
+    ],
+    "Espinacas": [
+      0.0,
+      "g"
+    ],
+    "Espárragos": [
+      0.0,
+      "g"
+    ],
+    "Flor de calabaza": [
+      0.0,
+      "manojo"
+    ],
+    "Mayonesa": [
+      1100.0,
+      "g"
+    ],
+    "Grenetina": [
+      168.0,
+      "g"
+    ],
+    "Coco rallado": [
+      300.0,
+      "g"
+    ],
+    "Ajonjolí": [
+      200.0,
+      "g"
+    ],
+    "Anís estrella": [
+      50.0,
+      "g"
+    ],
+    "Premezcla navideña de manzana y especias": [
+      250.0,
+      "g"
+    ],
+    "Botella de agua": [
+      160.0,
+      "piezas"
+    ],
+    "Nuez de la India": [
+      1000.0,
+      "g"
+    ],
+    "Aceite de coco": [
+      800.0,
+      "g"
+    ],
+    "Semillas y nueces mixtas": [
+      400.0,
+      "g"
+    ],
+    "Nueces mixtas": [
+      400.0,
+      "g"
+    ],
+    "Almendras fileteadas": [
+      100.0,
       "g"
     ],
     "Pistaches": [
       50.0,
       "g"
     ],
-    "Nuez de la India": [
+    "Aceite de oliva": [
+      0.0,
+      "ml"
+    ],
+    "Sal de mar": [
       1000.0,
       "g"
     ],
-    "Semillas y nueces mixtas": [
-      400.0,
+    "Canela molida": [
+      725.0,
+      "g"
+    ],
+    "Extracto de vainilla": [
+      376.0,
+      "ml"
+    ],
+    "Salsa de soya": [
+      250.0,
+      "ml"
+    ],
+    "Vinagre de vino tinto": [
+      250.0,
+      "ml"
+    ],
+    "Bicarbonato de sodio": [
+      227.0,
+      "g"
+    ],
+    "Flor de Jamaica molida en polvo": [
+      200.0,
+      "g"
+    ],
+    "Microdyn": [
+      200.0,
+      "ml"
+    ],
+    "Aceitunas manzanilla": [
+      175.0,
+      "g"
+    ],
+    "Ajo": [
+      150.0,
+      "g"
+    ],
+    "Pimienta negra": [
+      124.0,
+      "g"
+    ],
+    "Alcaparras": [
+      110.0,
+      "g"
+    ],
+    "Polvo para hornear": [
+      100.0,
+      "g"
+    ],
+    "Orégano": [
+      98.0,
+      "g"
+    ],
+    "Cúrcuma": [
+      82.0,
+      "g"
+    ],
+    "Achiote": [
+      75.0,
+      "g"
+    ],
+    "Sal con ajo": [
+      52.0,
+      "g"
+    ],
+    "Cebolla en polvo": [
+      50.0,
+      "g"
+    ],
+    "Clavo de olor": [
+      48.0,
+      "g"
+    ],
+    "Comino": [
+      47.0,
       "g"
     ],
     "Té chai": [
@@ -1509,184 +1730,20 @@
       13.0,
       "g"
     ],
-    "Cebolla en polvo": [
-      50.0,
-      "g"
-    ],
-    "Sal con ajo": [
-      52.0,
-      "g"
-    ],
-    "Canela molida": [
-      725.0,
-      "g"
-    ],
-    "Alcaparras": [
-      110.0,
-      "g"
-    ],
-    "Extracto de vainilla": [
-      376.0,
-      "ml"
-    ],
-    "Microdyn": [
-      200.0,
-      "ml"
-    ],
-    "Bicarbonato de sodio": [
-      227.0,
-      "g"
-    ],
-    "Achiote": [
-      75.0,
-      "g"
-    ],
-    "Polvo para hornear": [
-      100.0,
-      "g"
-    ],
-    "Aceitunas manzanilla": [
-      175.0,
-      "g"
-    ],
-    "Salsa de soya": [
-      250.0,
-      "ml"
-    ],
-    "Vinagre de vino tinto": [
-      250.0,
-      "ml"
-    ],
-    "Aceite de oliva": [
-      0.0,
-      "ml"
-    ],
-    "Flor de Jamaica molida en polvo": [
-      200.0,
-      "g"
-    ],
-    "Almendras fileteadas": [
-      100.0,
-      "g"
-    ],
-    "Hojas de laurel": [
-      0.0,
-      "g"
-    ],
-    "Orégano": [
-      98.0,
-      "g"
-    ],
     "Tomillo": [
       8.0,
-      "g"
-    ],
-    "Pimienta negra": [
-      124.0,
-      "g"
-    ],
-    "Comino": [
-      47.0,
-      "g"
-    ],
-    "Clavo de olor": [
-      48.0,
-      "g"
-    ],
-    "Ajonjolí": [
-      200.0,
-      "g"
-    ],
-    "Manzanilla": [
-      112.0,
-      "g"
-    ],
-    "Cúrcuma": [
-      82.0,
-      "g"
-    ],
-    "Sal de mar": [
-      1000.0,
-      "g"
-    ],
-    "Aceite de coco": [
-      800.0,
-      "g"
-    ],
-    "Atún en agua": [
-      1400.0,
-      "g"
-    ],
-    "Sardinas": [
-      1600.0,
       "g"
     ],
     "Chile güero": [
       0.0,
       "g"
     ],
-    "Grenetina": [
-      168.0,
-      "g"
-    ],
-    "Huevo": [
-      210.0,
-      "piezas"
-    ],
-    "Espinacas": [
+    "Hojas de laurel": [
       0.0,
       "g"
     ],
-    "Espárragos": [
+    "Mostaza": [
       0.0,
-      "g"
-    ],
-    "Fresas": [
-      1814.0,
-      "g"
-    ],
-    "Frambuesas": [
-      0.0,
-      "g"
-    ],
-    "Queso ricotta": [
-      0.0,
-      "g"
-    ],
-    "Pollo entero": [
-      1.0,
-      "piezas"
-    ],
-    "Pechuga de pavo": [
-      1400.0,
-      "g"
-    ],
-    "Germinado": [
-      500.0,
-      "g"
-    ],
-    "Coliflor": [
-      600.0,
-      "g"
-    ],
-    "Pepino": [
-      1200.0,
-      "g"
-    ],
-    "Brócoli": [
-      1000.0,
-      "g"
-    ],
-    "Ajo": [
-      150.0,
-      "g"
-    ],
-    "Nueces mixtas": [
-      400.0,
-      "g"
-    ],
-    "Apio": [
-      200.0,
       "g"
     ],
     "33Plus®": [
@@ -1707,22 +1764,6 @@
     ],
     "Queso doble crema": [
       0.0,
-      "g"
-    ],
-    "Albahaca fresca": [
-      100.0,
-      "g"
-    ],
-    "Coco rallado": [
-      300.0,
-      "g"
-    ],
-    "Premezcla navideña de manzana y especias": [
-      250.0,
-      "g"
-    ],
-    "Anís estrella": [
-      50.0,
       "g"
     ]
   },
@@ -1746,7 +1787,7 @@
       "unit": "ml"
     },
     "Salsa cátsup": {
-      "packaging": "2600 g",
+      "packaging": "2 envases de 1300 g",
       "reason": "Elevado aporte de azúcar añadida y jarabe de fructosa; fuera de protocolo keto.",
       "stock": 2600,
       "unit": "g"
@@ -1818,7 +1859,7 @@
       "unit": "g"
     },
     "Vinagre balsámico": {
-      "packaging": "200 ml",
+      "packaging": "2 envases de 100 ml",
       "reason": "Vinagre con reducción de mosto concentrado en azúcares simples residuales.",
       "stock": 200,
       "unit": "ml"
@@ -1854,7 +1895,7 @@
       "unit": "g"
     },
     "Tang": {
-      "packaging": "104 g",
+      "packaging": "8 envases de 13 g",
       "reason": "Polvo industrial para bebidas con azúcar y aditivos sintéticos no cetogénicos.",
       "stock": 104,
       "unit": "g"
@@ -1890,20 +1931,20 @@
       "unit": "g"
     },
     "Palomitas para microondas": {
-      "packaging": "600 g",
+      "packaging": "6 envases de 100 g",
       "reason": "Maíz procesado con grasas de palma y carbohidratos de alto impacto glucémico.",
       "stock": 600,
       "unit": "g"
     },
     "Saborizante para arroz": {
-      "packaging": "48 g",
+      "packaging": "4 envases de 12 g",
       "reason": "Sazonador industrial con maltodextrina y almidones para cereales.",
       "stock": 48,
       "unit": "g"
     },
     "Chile chipotle": {
-      "packaging": "1320 g",
-      "reason": "Picante irritante de mucosa gástrica / Capsaicina (Excluido por Regla 3.4).",
+      "packaging": "1,320 g",
+      "reason": "Picante irritante de mucosa gástrica / Capsaicina (Excluido por Regla 3.4)",
       "stock": 1320,
       "unit": "g"
     },
@@ -1915,7 +1956,7 @@
     },
     "Frijol pinto": {
       "packaging": "1 costal / bolsa institucional",
-      "reason": "Almidón / Leguminosa fuera de protocolo cetogénico.",
+      "reason": "Almidón / Leguminosa fuera de protocolo cetogénico",
       "stock": 1,
       "unit": "costal / bolsa institucional"
     }
@@ -2493,6 +2534,201 @@
           "isFarm": false
         }
       ]
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_0_Desayuno": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 0,
+      "mealType": "Desayuno",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_0_Comida": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 0,
+      "mealType": "Comida",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_0_Cena": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 0,
+      "mealType": "Cena",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_1_Desayuno": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 1,
+      "mealType": "Desayuno",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_1_Comida": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 1,
+      "mealType": "Comida",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_1_Cena": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 1,
+      "mealType": "Cena",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_2_Desayuno": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 2,
+      "mealType": "Desayuno",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_2_Comida": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 2,
+      "mealType": "Comida",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_2_Cena": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 2,
+      "mealType": "Cena",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_3_Desayuno": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 3,
+      "mealType": "Desayuno",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_3_Comida": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 3,
+      "mealType": "Comida",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_3_Cena": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 3,
+      "mealType": "Cena",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
+    },
+    "Semana 47 (15 al 21 de Noviembre de 2026)_day_4_Desayuno": {
+      "dispatchedAt": "19/11/2026 09:30",
+      "dayIdx": 4,
+      "mealType": "Desayuno",
+      "headcount": 6,
+      "ratingStars": 5,
+      "digestionTolerance": "optima",
+      "sensoryTags": [
+        "✨ Sabor Excelente"
+      ],
+      "notes": "Turno histórico devengado y pre-contabilizado en el inventario vivo v68 (19-Nov).",
+      "repeatWeightModifier": 1,
+      "preAccountedInV68": true,
+      "itemsDeducted": []
     }
   },
   "checkedInMeals": {
@@ -2598,6 +2834,5 @@
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Desayuno": 6,
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Comida": 4,
     "Semana 45 (01 al 07 de Noviembre de 2026)_day_0_Cena": 2
-  },
-  "v69_egm_button_cert_rev27": true
+  }
 }

@@ -2336,9 +2336,12 @@ def test_egm_generate_new_week_button_full_rulebook_compliance():
     root = Path(__file__).resolve().parent.parent
     s48_disk_path = root / "semana_48_master.json"
     s49_disk_path = root / "semana_49_master.json"
+    s50_disk_path = root / "semana_50_master.json"
     s48_existed_before = s48_disk_path.exists()
     s48_bytes_before = s48_disk_path.read_bytes() if s48_existed_before else None
-    assert not s49_disk_path.exists(), "semana_49_master.json no debe existir antes del clic para Semana 49."
+    s49_existed_before = s49_disk_path.exists()
+    s49_bytes_before = s49_disk_path.read_bytes() if s49_existed_before else None
+    assert not s50_disk_path.exists(), "semana_50_master.json no debe existir antes del clic para Semana 50."
 
     s45 = json.loads((root / "semana_45_master.json").read_text(encoding="utf-8"))
     s46 = json.loads((root / "semana_46_master.json").read_text(encoding="utf-8"))
@@ -2381,9 +2384,15 @@ def test_egm_generate_new_week_button_full_rulebook_compliance():
     else:
         assert not s48_disk_path.exists(), "dry_run=True jamás debe escribir semana_48_master.json en disco."
 
-    # También validar dry_run=True hacia Semana 49 sin crear semana_49_master.json
+    # También validar dry_run=True hacia Semana 49 y Semana 50 sin alterar disco
     res_s49 = client.post("/api/menu/generate-next-week", json={"target_week": 49, "dry_run": True})
-    assert res_s49.status_code == 200 and not s49_disk_path.exists()
+    assert res_s49.status_code == 200
+    if s49_existed_before:
+        assert s49_disk_path.read_bytes() == s49_bytes_before
+    else:
+        assert not s49_disk_path.exists()
+    res_s50 = client.post("/api/menu/generate-next-week", json={"target_week": 50, "dry_run": True})
+    assert res_s50.status_code == 200 and not s50_disk_path.exists()
 
     # Verificar protección de inmunidad histórica para S44–S47
     res_immutable = client.post("/api/menu/generate-next-week", json={"target_week": 47, "dry_run": True})
