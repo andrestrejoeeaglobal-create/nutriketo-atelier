@@ -24,6 +24,12 @@ def _resolve_in_vault(env_key: str, default_rel: str, vault_dir: Path) -> str:
     return str(vault_dir / p)
 
 
+DEFAULT_CORS_ALLOWED_ORIGINS: tuple[str, ...] = (
+    "https://atelier.equipoenaccion.mx",
+    "https://andrestrejoeeaglobal-create.github.io",
+)
+
+
 class Settings:
     PROJECT_ROOT: Path = PROJECT_ROOT
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
@@ -38,6 +44,26 @@ class Settings:
     CADDY_PORT: int = int(os.getenv("CADDY_PORT", "8402"))
     CHROME_LOCAL_SYNC_ENABLED: bool = os.getenv("CHROME_LOCAL_SYNC_ENABLED", "false").strip().lower() in ("1", "true", "yes")
     PUBLIC_ORIGIN: str = os.getenv("PUBLIC_ORIGIN", "").strip()
+    CORS_ALLOWED_ORIGINS: str = os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        ",".join(DEFAULT_CORS_ALLOWED_ORIGINS),
+    ).strip()
+
+    @classmethod
+    def get_cors_allowed_origins(cls) -> list[str]:
+        raw_parts: list[str] = list(DEFAULT_CORS_ALLOWED_ORIGINS)
+        for env_key in ("PUBLIC_ORIGIN", "CORS_ALLOWED_ORIGINS", "CORS_ORIGINS"):
+            env_val = os.getenv(env_key, "").strip()
+            if env_val:
+                raw_parts.extend(env_val.split(","))
+        seen: set[str] = set()
+        origins: list[str] = []
+        for item in raw_parts:
+            normalized = item.strip().rstrip("/")
+            if normalized and normalized != "*" and normalized not in seen:
+                seen.add(normalized)
+                origins.append(normalized)
+        return origins
 
     @classmethod
     def get_vault_dir(cls) -> Path:

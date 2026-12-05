@@ -2922,3 +2922,125 @@ def test_ea_server_vault_wal_lww_409_and_phone_auto_rescue(tmp_path, monkeypatch
     atelier_html = (repo_root / "atelier.html").read_text(encoding="utf-8")
     assert "localhost" not in atelier_html.lower(), "Prohibido hardcodear localhost en atelier.html"
     assert "127.0.0.1" not in atelier_html, "Prohibido hardcodear 127.0.0.1 en atelier.html"
+
+
+def test_cors_explicit_origins_pantry_state_get_post_options(tmp_path, monkeypatch):
+    """
+    Certifica que CORSMiddleware y .env.example permitan explícitamente:
+      - https://atelier.equipoenaccion.mx
+      - https://andrestrejoeeaglobal-create.github.io
+    para peticiones GET, POST y OPTIONS hacia /api/pantry/state, bloqueando orígenes ajenos.
+    """
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from app.main import ALLOWED_CORS_ORIGINS, app
+
+    repo_root = Path(__file__).resolve().parent.parent
+    env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
+    expected_origins = (
+        "https://atelier.equipoenaccion.mx",
+        "https://andrestrejoeeaglobal-create.github.io",
+    )
+    for origin in expected_origins:
+        assert origin in env_example, f"Falta origen {origin} en .env.example"
+        assert origin in ALLOWED_CORS_ORIGINS, f"Falta origen {origin} en ALLOWED_CORS_ORIGINS"
+    assert "*" not in ALLOWED_CORS_ORIGINS
+
+    vault_dir = tmp_path / "TILO_Vault_CORS"
+    monkeypatch.setenv("ATELIER_VAULT_DIR", str(vault_dir))
+    monkeypatch.setenv("DATABASE_PATH", str(vault_dir / "nutriketo.db"))
+    monkeypatch.setenv("CHROME_LOCAL_SYNC_ENABLED", "false")
+
+    with TestClient(app) as client:
+        for origin in expected_origins:
+            # 1. Preflight OPTIONS (POST y GET con Content-Type y Authorization)
+            for req_method in ("GET", "POST", "OPTIONS"):
+                opt_pre = client.options(
+                    "/api/pantry/state",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": req_method,
+                        "Access-Control-Request-Headers": "content-type, authorization",
+                    },
+                )
+                assert opt_pre.status_code == 200
+                assert opt_pre.headers.get("access-control-allow-origin") == origin
+                allow_methods = [
+                    m.strip().upper()
+                    for m in (opt_pre.headers.get("access-control-allow-methods") or "").split(",")
+                ]
+                assert {"GET", "POST", "OPTIONS"}.issubset(set(allow_methods))
+
+            # 2. Sonda OPTIONS directa (sin Access-Control-Request-Method)
+            opt_direct = client.options("/api/pantry/state", headers={"Origin": origin})
+            assert opt_direct.status_code == 204
+            assert opt_direct.headers.get("access-control-allow-origin") == origin
+
+            # 3. GET /api/pantry/state
+            get_res = client.get("/api/pantry/state", headers={"Origin": origin})
+            assert get_res.status_code == 200
+            assert get_res.headers.get("access-control-allow-origin") == origin
+            srv_state = get_res.json()
+            cur_seq = int(srv_state["seq"])
+
+            # 4. POST /api/pantry/state
+            post_payload = {
+                "base_seq": cur_seq,
+                "seq": cur_seq + 1,
+                "client_updated_at": "2026-12-04T19:30:00Z",
+                "device_id": f"cors_verify_{origin.split('//')[1]}",
+                "v69_egm_button_cert_rev27": True,
+                "activeWeek": srv_state.get("activeWeek"),
+                "pantryStock": dict(srv_state.get("pantryStock") or {}),
+                "selectedHarvest": srv_state.get("selectedHarvest"),
+            }
+            post_res = client.post(
+                "/api/pantry/state",
+                json=post_payload,
+                headers={"Origin": origin},
+            )
+            assert post_res.status_code == 200
+            assert post_res.headers.get("access-control-allow-origin") == origin
+
+        # 5. Origen no autorizado bloqueado
+        untrusted = "https://untrusted-origin.example.com"
+        bad_opt = client.options(
+            "/api/pantry/state",
+            headers={
+                "Origin": untrusted,
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert bad_opt.status_code == 400
+        assert bad_opt.headers.get("access-control-allow-origin") is None
+
+        bad_get = client.get("/api/pantry/state", headers={"Origin": untrusted})
+        assert bad_get.headers.get("access-control-allow-origin") is None
+
+    # 6. Estado Punto Cero (inventario vacío seq=0) en bóveda virgen para ambos orígenes
+    zero_vault = tmp_path / "TILO_Vault_Zero"
+    zero_vault.mkdir(parents=True, exist_ok=True)
+    (zero_vault / "pantry_live_state.json").write_text(
+        '{"seq": 0, "pantryStock": {}, "selectedHarvest": []}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ATELIER_VAULT_DIR", str(zero_vault))
+    monkeypatch.setenv("DATABASE_PATH", str(zero_vault / "zero_nutriketo.db"))
+
+    with TestClient(app) as zero_client:
+        for origin in expected_origins:
+            z_get = zero_client.get("/api/pantry/state", headers={"Origin": origin})
+            assert z_get.status_code == 200
+            assert z_get.headers.get("access-control-allow-origin") == origin
+            z_body = z_get.json()
+            assert isinstance(z_body.get("pantryStock"), dict)
+
+            z_post = zero_client.post(
+                "/api/pantry/state",
+                json={"base_seq": int(z_body.get("seq", 0)), "seq": int(z_body.get("seq", 0)) + 1, "pantryStock": {}},
+                headers={"Origin": origin},
+            )
+            assert z_post.status_code == 200
+            assert z_post.headers.get("access-control-allow-origin") == origin
+
+

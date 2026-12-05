@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from app.config import settings
 from app.database import init_db
 from app.schemas import (
     WeeklyMenuRequest, WeeklyMenuPlan,
@@ -38,34 +39,33 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+EXPLICIT_CORS_ORIGINS = [
+    "https://atelier.equipoenaccion.mx",
+    "https://andrestrejoeeaglobal-create.github.io",
+]
+ALLOWED_CORS_ORIGINS = list(
+    dict.fromkeys(EXPLICIT_CORS_ORIGINS + settings.get_cors_allowed_origins())
 )
 
 architect = KetoAIArchitect()
 
 @app.middleware("http")
 async def disable_browser_cache(request, call_next):
-    if request.method == "OPTIONS":
-        from fastapi.responses import Response
-        preflight = Response(status_code=204)
-        preflight.headers["Access-Control-Allow-Origin"] = request.headers.get("origin") or "*"
-        preflight.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
-        preflight.headers["Access-Control-Allow-Headers"] = request.headers.get("access-control-request-headers") or "*"
-        preflight.headers["Access-Control-Allow-Private-Network"] = "true"
-        preflight.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-        return preflight
     response = await call_next(request)
-    response.headers["Access-Control-Allow-Origin"] = request.headers.get("origin") or "*"
-    response.headers["Access-Control-Allow-Private-Network"] = "true"
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    if "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
     return response
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+    allow_private_network=True,
+)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
@@ -281,6 +281,19 @@ async def live_sync_inventory_snapshot(payload: dict):
     except Exception as e:
         logger.error(f"Error en live_sync_inventory_snapshot: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.options("/api/pantry/state", status_code=status.HTTP_204_NO_CONTENT)
+async def options_live_pantry_ssot():
+    """
+    Responde explícitamente a sondas OPTIONS hacia /api/pantry/state
+    bajo gobernanza estricta de CORSMiddleware.
+    """
+    from fastapi.responses import Response
+    return Response(
+        status_code=status.HTTP_204_NO_CONTENT,
+        headers={"Allow": "GET, POST, OPTIONS"},
+    )
 
 
 @app.get("/api/pantry/state", status_code=status.HTTP_200_OK)
