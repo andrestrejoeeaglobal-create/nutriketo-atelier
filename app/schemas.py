@@ -138,7 +138,7 @@ class TypedRecipeSchema(BaseModel):
     category: Optional[str] = None
     cooking_technique: Optional[Any] = None
     sensory_description: Optional[str] = ""
-    ingredient_groups: Optional[List[IngredientGroupSchema]] = Field(default_factory=list)
+    ingredient_groups: Optional[List["IngredientGroupSchema"]] = Field(default_factory=list)
     ingredients: Optional[List[Any]] = Field(default_factory=list)
     steps: Optional[List[Any]] = Field(default_factory=list)
     yield_info: Optional[Any] = None
@@ -415,7 +415,7 @@ class TypedRecipeSchema(BaseModel):
     category: Optional[str] = None
     cooking_technique: Optional[Any] = None
     sensory_description: Optional[str] = ""
-    ingredient_groups: Optional[List[IngredientGroupSchema]] = Field(default_factory=list)
+    ingredient_groups: Optional[List["IngredientGroupSchema"]] = Field(default_factory=list)
     ingredients: Optional[List[Any]] = Field(default_factory=list)
     steps: Optional[List[Any]] = Field(default_factory=list)
     yield_info: Optional[Any] = None
