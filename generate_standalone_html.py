@@ -1864,6 +1864,13 @@ def generate_standalone():
         from app.services.tilo_menu_cortex import generate_week_with_tilo_cortex
         plan_49_dict = generate_week_with_tilo_cortex(49, history_weeks=[plan_46_dict, plan_47_dict, plan_48_dict])
 
+    try:
+        with open("semana_50_master.json", "r", encoding="utf-8") as f50:
+            plan_50_dict = json.load(f50)
+    except Exception:
+        from app.services.tilo_menu_cortex import generate_week_with_tilo_cortex
+        plan_50_dict = generate_week_with_tilo_cortex(50, history_weeks=[plan_47_dict, plan_48_dict, plan_49_dict])
+
     weekly_datasets = {
         "Semana 33 (09 al 15 de Agosto de 2026)": plan_33_dict,
         "Semana 34 (16 al 22 de Agosto de 2026)": plan_34_dict,
@@ -1881,7 +1888,8 @@ def generate_standalone():
         "Semana 46 (08 al 14 de Noviembre de 2026)": plan_46_dict,
         "Semana 47 (15 al 21 de Noviembre de 2026)": plan_47_dict,
         "Semana 48 (22 al 28 de Noviembre de 2026)": plan_48_dict,
-        "Semana 49 (29 de Noviembre al 05 de Diciembre de 2026)": plan_49_dict
+        "Semana 49 (29 de Noviembre al 05 de Diciembre de 2026)": plan_49_dict,
+        "Semana 50 (06 al 12 de Diciembre de 2026)": plan_50_dict
     }
 
     def dish_to_typed_recipe(dish_obj):
@@ -2065,6 +2073,15 @@ def generate_standalone():
                 meal["side_recipe"] = dish_to_typed_recipe(meal["side"])
 
     for day in plan_49_dict.get("days", []):
+        for meal in day.get("meals", []):
+            if isinstance(meal.get("starter"), dict):
+                meal["starter_recipe"] = dish_to_typed_recipe(meal["starter"])
+            if isinstance(meal.get("main"), dict):
+                meal["main_recipe"] = dish_to_typed_recipe(meal["main"])
+            if isinstance(meal.get("side"), dict):
+                meal["side_recipe"] = dish_to_typed_recipe(meal["side"])
+
+    for day in plan_50_dict.get("days", []):
         for meal in day.get("meals", []):
             if isinstance(meal.get("starter"), dict):
                 meal["starter_recipe"] = dish_to_typed_recipe(meal["starter"])
@@ -2294,6 +2311,7 @@ const CANONICAL_WEEK_46_TITLE = "Semana 46 (08 al 14 de Noviembre de 2026)";
 const CANONICAL_WEEK_47_TITLE = "Semana 47 (15 al 21 de Noviembre de 2026)";
 const CANONICAL_WEEK_48_TITLE = "Semana 48 (22 al 28 de Noviembre de 2026)";
 const CANONICAL_WEEK_49_TITLE = "Semana 49 (29 de Noviembre al 05 de Diciembre de 2026)";
+const CANONICAL_WEEK_50_TITLE = "Semana 50 (06 al 12 de Diciembre de 2026)";
 
 function isCanonicalHardGateWeek(wKey) {
   const target = wKey || (typeof activeWeek === 'string' ? activeWeek : '');
@@ -3888,6 +3906,9 @@ function purgeWeeksAfter43() {
       if (datasets[CANONICAL_WEEK_49_TITLE]) {
         window.customGeneratedWeeks[CANONICAL_WEEK_49_TITLE] = datasets[CANONICAL_WEEK_49_TITLE];
       }
+      if (datasets[CANONICAL_WEEK_50_TITLE]) {
+        window.customGeneratedWeeks[CANONICAL_WEEK_50_TITLE] = datasets[CANONICAL_WEEK_50_TITLE];
+      }
     }
   } catch (err) {
     console.warn("Error en purgeWeeksAfter43:", err);
@@ -3930,7 +3951,12 @@ function syncCustomWeeksDropdowns(preferredWeekKey) {
           window.customGeneratedWeeks[wKey] = datasets[CANONICAL_WEEK_49_TITLE];
           datasets[CANONICAL_WEEK_49_TITLE] = window.customGeneratedWeeks[wKey];
         }
-      } else if (wNum !== null && wNum > 49 && !datasets[wKey] && window.customGeneratedWeeks[wKey]) {
+      } else if (wNum === 50) {
+        if (datasets[CANONICAL_WEEK_50_TITLE]) {
+          window.customGeneratedWeeks[wKey] = datasets[CANONICAL_WEEK_50_TITLE];
+          datasets[CANONICAL_WEEK_50_TITLE] = window.customGeneratedWeeks[wKey];
+        }
+      } else if (wNum !== null && wNum > 50 && !datasets[wKey] && window.customGeneratedWeeks[wKey]) {
         datasets[wKey] = window.customGeneratedWeeks[wKey];
       }
     });
@@ -7018,7 +7044,10 @@ let pantryStock = {
               }
             });
           }
-          if (typeof CANONICAL_WEEK_49_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_49_TITLE]) {
+          if (typeof CANONICAL_WEEK_50_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_50_TITLE]) {
+            activeWeek = CANONICAL_WEEK_50_TITLE;
+            window.shoppingListDayFilter = 'all';
+          } else if (typeof CANONICAL_WEEK_49_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_49_TITLE]) {
             activeWeek = CANONICAL_WEEK_49_TITLE;
             window.shoppingListDayFilter = 'all';
           } else if (typeof CANONICAL_WEEK_48_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_48_TITLE]) {
@@ -7043,17 +7072,21 @@ let pantryStock = {
               localStorage.setItem('nutriketo_v69_egm_button_cert_rev27', 'true');
               localStorage.setItem('nutriketo_v69_s48_certified_boot_rev28', 'true');
               localStorage.setItem('nutriketo_v69_s49_active_week_sync_rev30', 'true');
+              localStorage.setItem('nutriketo_v69_s50_active_week_sync_rev35', 'true');
             }
           } catch (_) {}
         }
-        if (typeof localStorage !== 'undefined' && localStorage.getItem('nutriketo_v69_s49_active_week_sync_rev30') !== 'true') {
-          if (typeof CANONICAL_WEEK_49_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_49_TITLE]) {
-            activeWeek = CANONICAL_WEEK_49_TITLE;
-            selectedIdx = 0;
-            window.shoppingListDayFilter = 'all';
+        try {
+          if (typeof localStorage !== 'undefined' && localStorage.getItem('nutriketo_v69_s50_active_week_sync_rev35') !== 'true') {
+            if (typeof CANONICAL_WEEK_50_TITLE !== 'undefined' && datasets && datasets[CANONICAL_WEEK_50_TITLE]) {
+              activeWeek = CANONICAL_WEEK_50_TITLE;
+              selectedIdx = 0;
+              window.shoppingListDayFilter = 'all';
+            }
+            localStorage.setItem('nutriketo_v69_s49_active_week_sync_rev30', 'true');
+            localStorage.setItem('nutriketo_v69_s50_active_week_sync_rev35', 'true');
           }
-          localStorage.setItem('nutriketo_v69_s49_active_week_sync_rev30', 'true');
-        }
+        } catch (_) {}
         ensureEgmS47TemporalStateInitialized();
         consolidateAndPurgePantryInventory();
         if (typeof localStorage !== 'undefined') {

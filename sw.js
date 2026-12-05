@@ -1,5 +1,5 @@
 // Atelier T.I.L.O. — Service Worker Canónico (RULE-2026-CROSS-DEVICE-MIRROR-001)
-const CACHE_NAME = 'atelier-tilo-ea-server-v1-rev34';
+const CACHE_NAME = 'atelier-tilo-ea-server-v1-rev35';
 const STATIC_ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {

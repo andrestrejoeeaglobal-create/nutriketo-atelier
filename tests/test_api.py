@@ -2353,11 +2353,14 @@ def test_egm_generate_new_week_button_full_rulebook_compliance():
     s48_disk_path = root / "semana_48_master.json"
     s49_disk_path = root / "semana_49_master.json"
     s50_disk_path = root / "semana_50_master.json"
+    s51_disk_path = root / "semana_51_master.json"
     s48_existed_before = s48_disk_path.exists()
     s48_bytes_before = s48_disk_path.read_bytes() if s48_existed_before else None
     s49_existed_before = s49_disk_path.exists()
     s49_bytes_before = s49_disk_path.read_bytes() if s49_existed_before else None
-    assert not s50_disk_path.exists(), "semana_50_master.json no debe existir antes del clic para Semana 50."
+    s50_existed_before = s50_disk_path.exists()
+    s50_bytes_before = s50_disk_path.read_bytes() if s50_existed_before else None
+    assert not s51_disk_path.exists(), "semana_51_master.json no debe existir antes del clic para Semana 51."
 
     s45 = json.loads((root / "semana_45_master.json").read_text(encoding="utf-8"))
     s46 = json.loads((root / "semana_46_master.json").read_text(encoding="utf-8"))
@@ -2400,7 +2403,7 @@ def test_egm_generate_new_week_button_full_rulebook_compliance():
     else:
         assert not s48_disk_path.exists(), "dry_run=True jamás debe escribir semana_48_master.json en disco."
 
-    # También validar dry_run=True hacia Semana 49 y Semana 50 sin alterar disco
+    # También validar dry_run=True hacia Semana 49, Semana 50 y Semana 51 sin alterar disco
     res_s49 = client.post("/api/menu/generate-next-week", json={"target_week": 49, "dry_run": True})
     assert res_s49.status_code == 200
     if s49_existed_before:
@@ -2408,7 +2411,13 @@ def test_egm_generate_new_week_button_full_rulebook_compliance():
     else:
         assert not s49_disk_path.exists()
     res_s50 = client.post("/api/menu/generate-next-week", json={"target_week": 50, "dry_run": True})
-    assert res_s50.status_code == 200 and not s50_disk_path.exists()
+    assert res_s50.status_code == 200
+    if s50_existed_before:
+        assert s50_disk_path.read_bytes() == s50_bytes_before
+    else:
+        assert not s50_disk_path.exists()
+    res_s51 = client.post("/api/menu/generate-next-week", json={"target_week": 51, "dry_run": True})
+    assert res_s51.status_code == 200 and not s51_disk_path.exists()
 
     # Verificar protección de inmunidad histórica para S44–S47
     res_immutable = client.post("/api/menu/generate-next-week", json={"target_week": 47, "dry_run": True})
@@ -3042,5 +3051,60 @@ def test_cors_explicit_origins_pantry_state_get_post_options(tmp_path, monkeypat
             )
             assert z_post.status_code == 200
             assert z_post.headers.get("access-control-allow-origin") == origin
+
+
+def test_s50_canonical_master_and_dossier_certification():
+    """Certificación EGM 100/100 para Semana 50 (06 al 12 de Diciembre de 2026)."""
+    import hashlib
+    import json
+    from pathlib import Path
+    from app.services.menu_hard_gate_auditor import assert_zero_violations, load_live_pantry_ssot
+
+    root = Path(__file__).resolve().parent.parent
+    s47 = json.loads((root / "semana_47_master.json").read_text(encoding="utf-8"))
+    s48 = json.loads((root / "semana_48_master.json").read_text(encoding="utf-8"))
+    s49 = json.loads((root / "semana_49_master.json").read_text(encoding="utf-8"))
+    s50_path = root / "semana_50_master.json"
+    assert s50_path.exists(), "semana_50_master.json debe existir en raíz del repositorio"
+    s50 = json.loads(s50_path.read_text(encoding="utf-8"))
+
+    assert s50["week_label"] == "Semana 50 (06 al 12 de Diciembre de 2026)"
+    assert s50["cycle_id"] == "B"
+    assert len(s50["days"]) == 7
+
+    live = load_live_pantry_ssot(skip_chrome_sync=True)
+    raw_state = live.get("raw_state") or {}
+    audit = assert_zero_violations(
+        s50,
+        prev_week_data=s49,
+        history_weeks=[s47, s48, s49],
+        pantry_stock=live["auditor_pantry"],
+        farm_harvest=live["farm_harvest"],
+        quarantine_items=list((raw_state.get("quarantineItems") or {}).keys()),
+        deleted_pantry_items=list(raw_state.get("deletedPantryItems") or []),
+        deleted_farm_items=list(raw_state.get("deletedFarmItems") or []),
+        require_cook_mode_recipes=True,
+    )
+    assert audit["passed"] is True and len(audit["violations"]) == 0, f"Violaciones S50: {audit['violations']}"
+
+    md_path = root / "expediente_completo_semana_50.md"
+    assert md_path.exists(), "expediente_completo_semana_50.md debe existir"
+    md_text = md_path.read_text(encoding="utf-8")
+    assert "SEMANA 50 (06 AL 12 DE DICIEMBRE DE 2026)" in md_text
+    assert "## 6. Verificación Matemática de las 63 Recetas" in md_text
+
+    # Paridad SHA-256 entre los 4 bundles HTML standalone y presencia de Semana 50
+    html_files = [
+        root / "index.html",
+        root / "atelier.html",
+        root / "expediente_nutriketo.html",
+        root / "app" / "static" / "index.html",
+    ]
+    hashes = {hashlib.sha256(p.read_bytes()).hexdigest() for p in html_files}
+    assert len(hashes) == 1, "Los 4 HTML standalone deben tener paridad SHA-256 exacta"
+    idx_txt = (root / "index.html").read_text(encoding="utf-8")
+    assert "Semana 50 (06 al 12 de Diciembre de 2026)" in idx_txt
+    assert "CANONICAL_WEEK_50_TITLE" in idx_txt
+
 
 
