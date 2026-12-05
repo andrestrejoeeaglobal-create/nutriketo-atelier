@@ -1,5 +1,6 @@
 import sqlite3
 import threading
+from pathlib import Path
 from contextlib import contextmanager
 from app.config import settings
 from app.logger import logger
@@ -11,13 +12,17 @@ def get_db():
     conn = None
     with _db_lock:
         try:
+            db_path = Path(settings.get_database_path())
+            db_path.parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(
-                settings.DATABASE_PATH,
+                str(db_path),
                 timeout=10.0,
                 check_same_thread=False
             )
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            conn.execute("PRAGMA foreign_keys = ON;")
             conn.execute("PRAGMA busy_timeout = 10000;")
             yield conn
             conn.commit()
@@ -89,6 +94,29 @@ def init_db():
             inventory_tags_json TEXT DEFAULT '[]',
             is_rescue_flag INTEGER DEFAULT 0,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        """)
+
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS ssot_vault_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            seq INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL,
+            client_updated_at TEXT,
+            device_id TEXT,
+            sha256_hash TEXT NOT NULL,
+            state_json TEXT NOT NULL
+        );
+        """)
+
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS ssot_vault_revisions (
+            rev_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            seq INTEGER NOT NULL,
+            updated_at TEXT NOT NULL,
+            device_id TEXT,
+            sync_mode TEXT,
+            sha256_hash TEXT NOT NULL
         );
         """)
 

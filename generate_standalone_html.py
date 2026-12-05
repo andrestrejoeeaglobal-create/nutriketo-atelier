@@ -4000,8 +4000,7 @@ async function generateNextWeekMenu() {
     }
 
     let nextPlan = null;
-    const isLocalBackend = (typeof window !== 'undefined' && window.location && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'));
-    if (isLocalBackend && typeof fetch === 'function') {
+    if (typeof canUseAtelierServerApi === 'function' && canUseAtelierServerApi() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       try {
         const liveOverridePayload = {
           activeWeek,
@@ -4017,7 +4016,7 @@ async function generateNextWeekMenu() {
           deductedMealIds: window.DEDUCTED_MEAL_IDS || deductedMealIds || {},
           mealDinersState: mealDinersState || {}
         };
-        const apiRes = await fetch('/api/menu/generate-next-week', {
+        const apiRes = await atelierApiFetch('/api/menu/generate-next-week', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4029,17 +4028,20 @@ async function generateNextWeekMenu() {
             history_weeks: historyWeeksPayload
           })
         });
-        if (!apiRes.ok) {
+        if (apiRes && (apiRes.status === 404 || apiRes.status === 405)) {
+          window.__atelierStaticHostOnly = true;
+        } else if (apiRes && !apiRes.ok) {
           let errDetail = `HTTP ${apiRes.status}`;
           try {
             const errJson = await apiRes.json();
             if (errJson && errJson.detail) errDetail = errJson.detail;
           } catch (_) {}
           throw new Error(errDetail);
-        }
-        const apiJson = await apiRes.json();
-        if (apiJson && apiJson.week_plan) {
-          nextPlan = apiJson.week_plan;
+        } else if (apiRes && apiRes.ok) {
+          const apiJson = await apiRes.json();
+          if (apiJson && apiJson.week_plan) {
+            nextPlan = apiJson.week_plan;
+          }
         }
       } catch (netErr) {
         if (String(netErr && netErr.message || '').includes('HARD-GATE') || String(netErr && netErr.message || '').includes('violaci')) {
@@ -6907,6 +6909,9 @@ let pantryStock = {
           if (typeof localStorage !== 'undefined' && localStorage.getItem('nutriketo_v69_s48_certified_boot_rev28') === 'true') {
             needsV68V69CleanBoot = false;
           }
+          if (window.__preBootParsedState && (window.__preBootParsedState.v70_live_ssot_shield_rev32 || window.__preBootParsedState.v69_egm_button_cert_rev27)) {
+            needsV68V69CleanBoot = false;
+          }
         } catch (_) {}
 
         if (needsV68V69CleanBoot) {
@@ -7237,6 +7242,22 @@ let pantryStock = {
 
     function loadAppState() {
       try {
+        try {
+          const rawExisting = typeof localStorage !== 'undefined' ? localStorage.getItem(LOCAL_STORAGE_KEY) : null;
+          const rawSyncMeta = typeof localStorage !== 'undefined' ? localStorage.getItem('atelier_sync_meta_v1') : null;
+          window.__preBootHadLocalState = Boolean(rawExisting);
+          window.__preBootHadSyncMeta = Boolean(rawSyncMeta);
+          if (rawExisting) {
+            try {
+              window.__preBootParsedState = JSON.parse(rawExisting);
+            } catch (_) {
+              window.__preBootParsedState = null;
+            }
+          }
+        } catch (_) {
+          window.__preBootHadLocalState = false;
+          window.__preBootHadSyncMeta = false;
+        }
         const defaultS43Harvest = ["Nopales", "Cilantro", "Limones", "Nuez pecana", "Acelgas", "Romero", "Agua purificada", "Jamaica", "Granadas"];
         const storedVersion = localStorage.getItem('nutriketo_app_version');
         if (storedVersion !== CURRENT_APP_VERSION) {
@@ -7534,39 +7555,447 @@ let pantryStock = {
       }, 450);
     }
 
-    async function hydrateFromLiveBackendSSOT() {
+    // =========================================================================
+    // MOTOR ESPEJO OFFLINE-FIRST Y AUTO-RESCATE MÓVIL (EA_SERVER STANDARD)
+    // Regla Constitucional RULE-2026-CROSS-DEVICE-MIRROR-001 — Cero URLs fijas
+    // =========================================================================
+    const ATELIER_SYNC_META_KEY = 'atelier_sync_meta_v1';
+    const ATELIER_DEVICE_ID_KEY = 'atelier_device_id_v1';
+    let __atelierSyncInFlight = false;
+    let __atelierSyncDebounceTimer = null;
+    let __atelierBackoffTimer = null;
+    let __atelierRetryAttempt = 0;
+    let __atelierLastFocusSyncMs = 0;
+
+    function _safeLsGet(key) {
       try {
-        if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location) return false;
-        const isLocal = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-        if (!isLocal || (typeof navigator !== 'undefined' && navigator.onLine === false)) return false;
-        const res = await fetch('/api/pantry/live-state', { cache: 'no-store' });
-        if (!res || !res.ok) return false;
+        return (typeof localStorage !== 'undefined') ? localStorage.getItem(key) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function _safeLsSet(key, val) {
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(val));
+      } catch (_) {}
+    }
+
+    function getAtelierDeviceId() {
+      let dId = _safeLsGet(ATELIER_DEVICE_ID_KEY);
+      if (!dId) {
+        dId = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        _safeLsSet(ATELIER_DEVICE_ID_KEY, dId);
+      }
+      return dId;
+    }
+
+    function getAtelierSyncMeta() {
+      const raw = _safeLsGet(ATELIER_SYNC_META_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        } catch (_) {}
+      }
+      const bootSeq = (window.LIVE_PANTRY_SSOT && (window.LIVE_PANTRY_SSOT.seq || window.LIVE_PANTRY_SSOT.leveldb_seq)) || 0;
+      return {
+        seq: parseInt(bootSeq, 10) || 0,
+        baseSeq: parseInt(bootSeq, 10) || 0,
+        serverUpdatedAt: (window.LIVE_PANTRY_SSOT && window.LIVE_PANTRY_SSOT.updated_at) || '',
+        clientUpdatedAt: '',
+        syncPending: false,
+        pendingCount: 0,
+        hydratedOnce: false
+      };
+    }
+
+    function setAtelierSyncMeta(metaObj) {
+      _safeLsSet(ATELIER_SYNC_META_KEY, JSON.stringify(metaObj || {}));
+      renderAtelierOfflineBanner();
+    }
+
+    function resolveAtelierApiUrl(relPath) {
+      try {
+        if (typeof window !== 'undefined' && window.location) {
+          const qParams = new URLSearchParams(window.location.search || '');
+          const qOrigin = (qParams.get('ea_server') || '').trim().replace(/\\/+$/, '');
+          if (qOrigin && /^https?:\\/\\//i.test(qOrigin)) {
+            _safeLsSet('atelier_ea_bridge_origin', qOrigin);
+            return qOrigin + relPath;
+          }
+          const savedBridge = (_safeLsGet('atelier_ea_bridge_origin') || '').trim().replace(/\\/+$/, '');
+          if (savedBridge && /^https?:\\/\\//i.test(savedBridge) && window.location.hostname.endsWith('.github.io')) {
+            return savedBridge + relPath;
+          }
+        }
+      } catch (_) {}
+      return relPath;
+    }
+
+    function canUseAtelierServerApi() {
+      if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location) return false;
+      if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return false;
+      if (window.__atelierStaticHostOnly === true) return false;
+      return true;
+    }
+
+    async function atelierApiFetch(relPath, options = {}) {
+      const targetUrl = resolveAtelierApiUrl(relPath);
+      const headers = Object.assign({}, options.headers || {});
+      const tok = _safeLsGet('atelier_api_token') || '';
+      if (tok && !headers['Authorization']) {
+        headers['Authorization'] = `Bearer ${tok}`;
+      }
+      if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      return fetch(targetUrl, Object.assign({}, options, { headers, cache: 'no-store' }));
+    }
+
+    function renderAtelierOfflineBanner() {
+      try {
+        if (typeof document === 'undefined' || !document.body) return;
+        const meta = getAtelierSyncMeta();
+        const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        const pCount = Math.max(meta.syncPending ? 1 : 0, parseInt(meta.pendingCount, 10) || 0);
+        const shouldShow = (isOffline || (meta.syncPending && __atelierRetryAttempt > 0)) && window.__atelierStaticHostOnly !== true;
+
+        let banner = document.getElementById('atelier-offline-sync-banner');
+        if (!shouldShow) {
+          if (banner) banner.style.display = 'none';
+          return;
+        }
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.id = 'atelier-offline-sync-banner';
+          banner.setAttribute('role', 'status');
+          banner.setAttribute('aria-live', 'polite');
+          banner.style.cssText = 'position:sticky;top:0;z-index:9998;background:#FFCC00;color:#0F172A;padding:0.55rem 1rem;border-bottom:2px solid #0F172A;display:flex;align-items:center;justify-content:center;gap:0.55rem;font-family:Inter,system-ui,sans-serif;font-size:0.85rem;font-weight:700;font-variant-numeric:tabular-nums;';
+          if (document.body.firstChild) {
+            document.body.insertBefore(banner, document.body.firstChild);
+          } else {
+            document.body.appendChild(banner);
+          }
+        }
+        banner.style.display = 'flex';
+        const msgText = isOffline
+          ? `Sin conexión a red: ${pCount} cambio(s) guardado(s) en cola local. Se sincronizarán automáticamente al reconectar.`
+          : `Sincronización pendiente (${pCount} cambio(s) en cola). Reintentando conexión con el servidor...`;
+        banner.innerHTML = `
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;">
+            <path d="M2 2l20 20"></path>
+            <path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"></path>
+            <path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"></path>
+          </svg>
+          <span>${msgText}</span>
+        `;
+      } catch (_) {}
+    }
+
+    function buildAtelierSSOTPayload(extraFields = {}) {
+      const meta = getAtelierSyncMeta();
+      const customWeeksMap = {};
+      if (window.customGeneratedWeeks && typeof window.customGeneratedWeeks === 'object') {
+        Object.keys(window.customGeneratedWeeks).forEach(wk => {
+          const wkNum = typeof getWeekNumberFromKey === 'function' ? getWeekNumberFromKey(wk) : null;
+          if (wkNum !== null && wkNum >= 48) {
+            customWeeksMap[wk] = window.customGeneratedWeeks[wk];
+          }
+        });
+      }
+      return Object.assign({
+        seq: meta.seq || 0,
+        base_seq: meta.baseSeq || 0,
+        client_updated_at: meta.clientUpdatedAt || new Date().toISOString(),
+        updatedAt: meta.clientUpdatedAt || new Date().toISOString(),
+        device_id: getAtelierDeviceId(),
+        v68_consolidated_19nov2026_sync: true,
+        v69_ponche_navideno_33plus_sync: true,
+        v69_ponche_navideno_double_tasting_sync: true,
+        v69_egm_button_cert_rev27: true,
+        v70_live_ssot_shield_rev32: true,
+        activeWeek,
+        activeDiners,
+        selectedHarvest,
+        customFarmItems,
+        deletedFarmItems,
+        deletedPantryItems,
+        pantryStock,
+        pantryCardUnits: window.pantryCardUnits || {},
+        pantryStockInventory: window.PANTRY_STOCK_INVENTORY || {},
+        checkedInMeals: window.CHECKED_IN_MEALS || checkedInMeals || {},
+        deductedMealIds: window.DEDUCTED_MEAL_IDS || deductedMealIds || {},
+        dispatchedMeals: window.DISPATCHED_MEALS || dispatchedMeals || {},
+        mealDinersState: mealDinersState || {},
+        checkedRows: checkedRows || {},
+        customGeneratedWeeks: customWeeksMap,
+        customDishesState: customDishesState || {},
+        mealFeedbackLedger: window.MEAL_FEEDBACK_LEDGER || mealFeedbackLedger || []
+      }, extraFields || {});
+    }
+
+    function applyServerSSOTStateToMemory(liveDoc) {
+      if (!liveDoc || typeof liveDoc !== 'object' || !liveDoc.pantryStock || typeof liveDoc.pantryStock !== 'object') return false;
+      window.LIVE_PANTRY_SSOT = liveDoc;
+      pantryStock = Object.assign({}, liveDoc.pantryStock);
+      if (liveDoc.pantryCardUnits && typeof liveDoc.pantryCardUnits === 'object') {
+        window.pantryCardUnits = Object.assign(window.pantryCardUnits || {}, liveDoc.pantryCardUnits);
+      }
+      if (liveDoc.pantryStockInventory && typeof liveDoc.pantryStockInventory === 'object') {
+        window.PANTRY_STOCK_INVENTORY = Object.assign(window.PANTRY_STOCK_INVENTORY || {}, liveDoc.pantryStockInventory);
+      }
+      if (Array.isArray(liveDoc.selectedHarvest) && liveDoc.selectedHarvest.length > 0) {
+        selectedHarvest = [...liveDoc.selectedHarvest];
+      }
+      if (Array.isArray(liveDoc.customFarmItems)) {
+        customFarmItems = [...liveDoc.customFarmItems];
+      }
+      if (Array.isArray(liveDoc.deletedFarmItems)) {
+        deletedFarmItems = [...liveDoc.deletedFarmItems];
+      }
+      if (Array.isArray(liveDoc.deletedPantryItems)) {
+        deletedPantryItems = [...liveDoc.deletedPantryItems];
+      }
+      if (liveDoc.checkedInMeals && typeof liveDoc.checkedInMeals === 'object') {
+        checkedInMeals = JSON.parse(JSON.stringify(liveDoc.checkedInMeals));
+        window.CHECKED_IN_MEALS = checkedInMeals;
+      }
+      if (liveDoc.deductedMealIds && typeof liveDoc.deductedMealIds === 'object') {
+        deductedMealIds = JSON.parse(JSON.stringify(liveDoc.deductedMealIds));
+        window.DEDUCTED_MEAL_IDS = deductedMealIds;
+      }
+      if (liveDoc.dispatchedMeals && typeof liveDoc.dispatchedMeals === 'object') {
+        dispatchedMeals = JSON.parse(JSON.stringify(liveDoc.dispatchedMeals));
+        window.DISPATCHED_MEALS = dispatchedMeals;
+      }
+      if (liveDoc.mealDinersState && typeof liveDoc.mealDinersState === 'object') {
+        mealDinersState = Object.assign({}, liveDoc.mealDinersState);
+      }
+      if (liveDoc.checkedRows && typeof liveDoc.checkedRows === 'object') {
+        checkedRows = Object.assign({}, liveDoc.checkedRows);
+      }
+      if (liveDoc.customGeneratedWeeks && typeof liveDoc.customGeneratedWeeks === 'object') {
+        window.customGeneratedWeeks = window.customGeneratedWeeks || {};
+        Object.keys(liveDoc.customGeneratedWeeks).forEach(wk => {
+          if (liveDoc.customGeneratedWeeks[wk]) {
+            window.customGeneratedWeeks[wk] = liveDoc.customGeneratedWeeks[wk];
+            if (typeof datasets === 'object' && datasets) {
+              datasets[wk] = liveDoc.customGeneratedWeeks[wk];
+            }
+          }
+        });
+      }
+      if (typeof liveDoc.activeWeek === 'string' && liveDoc.activeWeek && typeof datasets === 'object' && datasets && datasets[liveDoc.activeWeek]) {
+        activeWeek = liveDoc.activeWeek;
+      }
+      if (liveDoc.activeDiners) {
+        activeDiners = parseInt(liveDoc.activeDiners, 10) || 6;
+      }
+      consolidateAndPurgePantryInventory();
+      saveAppState({ syncRemote: false });
+      if (typeof syncCustomWeeksDropdowns === 'function') syncCustomWeeksDropdowns(activeWeek);
+      const headerWeekSelect = (typeof document !== 'undefined') ? document.getElementById('header-week-select') : null;
+      if (headerWeekSelect && activeWeek) headerWeekSelect.value = activeWeek;
+      const headerSubtitle = (typeof document !== 'undefined') ? document.getElementById('header-week-subtitle') : null;
+      if (headerSubtitle && activeWeek) headerSubtitle.innerText = `${activeWeek} | Ecosistema T.I.L.O.®`;
+      if (typeof initSetupPanel === 'function') initSetupPanel();
+      if (typeof renderDateBar === 'function') renderDateBar();
+      if (typeof renderDay === 'function') renderDay(typeof selectedIdx === 'number' ? selectedIdx : 0);
+      if (typeof render3DShoppingList === 'function') render3DShoppingList();
+      return true;
+    }
+
+    function _scheduleAtelierBackoffRetry() {
+      if (__atelierBackoffTimer) clearTimeout(__atelierBackoffTimer);
+      const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(__atelierRetryAttempt, 5))) + Math.floor(Math.random() * 450);
+      __atelierRetryAttempt++;
+      renderAtelierOfflineBanner();
+      __atelierBackoffTimer = setTimeout(() => {
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          flushAtelierSyncQueue(false);
+        }
+      }, delay);
+    }
+
+    async function flushAtelierSyncQueue(isAutoRescue = false) {
+      if (__atelierSyncInFlight || !canUseAtelierServerApi()) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        renderAtelierOfflineBanner();
+        return false;
+      }
+      const meta = getAtelierSyncMeta();
+      if (!meta.syncPending && !isAutoRescue) return true;
+
+      __atelierSyncInFlight = true;
+      try {
+        const payload = buildAtelierSSOTPayload({ auto_rescue: Boolean(isAutoRescue) });
+        const res = await atelierApiFetch('/api/pantry/state', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+          keepalive: true
+        });
+        if (!res) {
+          _scheduleAtelierBackoffRetry();
+          return false;
+        }
+        if (res.status === 404 || res.status === 405) {
+          // Host estático sin backend REST (ej. vista espejo de solo lectura en GitHub Pages)
+          window.__atelierStaticHostOnly = true;
+          renderAtelierOfflineBanner();
+          return false;
+        }
+        if (res.status === 409) {
+          // Regla Anti-Bucle HTTP 409: servidor tiene estado más reciente; apagar cola y adoptar versión autoritativa
+          let conflictData = null;
+          try { conflictData = await res.json(); } catch (_) {}
+          __atelierRetryAttempt = 0;
+          if (conflictData && conflictData.state) {
+            applyServerSSOTStateToMemory(conflictData.state);
+            setAtelierSyncMeta({
+              seq: parseInt(conflictData.seq, 10) || meta.seq,
+              baseSeq: parseInt(conflictData.seq, 10) || meta.seq,
+              serverUpdatedAt: conflictData.updated_at || '',
+              clientUpdatedAt: conflictData.updated_at || '',
+              syncPending: false,
+              pendingCount: 0,
+              hydratedOnce: true
+            });
+          } else {
+            meta.syncPending = false;
+            meta.pendingCount = 0;
+            setAtelierSyncMeta(meta);
+          }
+          return true;
+        }
+        if (res.ok) {
+          const resJson = await res.json();
+          const newSeq = parseInt(resJson.seq, 10) || (meta.seq + 1);
+          __atelierRetryAttempt = 0;
+          window.__nutriketoBackendUnreachable = false;
+          setAtelierSyncMeta({
+            seq: newSeq,
+            baseSeq: newSeq,
+            serverUpdatedAt: resJson.updated_at || new Date().toISOString(),
+            clientUpdatedAt: resJson.updated_at || new Date().toISOString(),
+            syncPending: false,
+            pendingCount: 0,
+            hydratedOnce: true
+          });
+          if (isAutoRescue && typeof showToast === 'function') {
+            showToast('🔄 Inventario previo de este dispositivo rescatado y sincronizado automáticamente con el servidor.');
+          }
+          return true;
+        }
+        _scheduleAtelierBackoffRetry();
+        return false;
+      } catch (_) {
+        window.__nutriketoBackendUnreachable = true;
+        _scheduleAtelierBackoffRetry();
+        return false;
+      } finally {
+        __atelierSyncInFlight = false;
+      }
+    }
+
+    function _hasUnrescuedLocalPhoneChanges(serverDoc) {
+      if (!window.__preBootHadLocalState || window.__preBootHadSyncMeta) return false;
+      const pre = window.__preBootParsedState;
+      if (!pre || typeof pre !== 'object' || !pre.pantryStock) return false;
+      const preSeq = parseInt(pre.seq || pre.leveldb_seq || 0, 10) || 0;
+      const srvSeq = parseInt((serverDoc && (serverDoc.seq || serverDoc.leveldb_seq)) || 0, 10) || 0;
+      if (preSeq > srvSeq) return true;
+      const srvDate = String((serverDoc && serverDoc.updated_at) || '').slice(0, 10);
+      const localDate = String(pre.lastSelectedDate || pre.clientUpdatedAt || pre.updatedAt || '').slice(0, 10);
+      const srvStock = (serverDoc && serverDoc.pantryStock) || {};
+      const locStock = pre.pantryStock || {};
+      let diffCount = 0;
+      Object.keys(locStock).forEach(k => {
+        if (srvStock[k] !== undefined && Number(locStock[k]) !== Number(srvStock[k])) {
+          diffCount++;
+        }
+      });
+      if (diffCount > 0 && (!srvDate || !localDate || localDate >= srvDate)) {
+        return true;
+      }
+      return false;
+    }
+
+    async function hydrateFromLiveBackendSSOT(forceCheck = false) {
+      try {
+        if (!canUseAtelierServerApi()) return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          renderAtelierOfflineBanner();
+          return false;
+        }
+        const meta = getAtelierSyncMeta();
+        if (meta.syncPending && meta.hydratedOnce) {
+          await flushAtelierSyncQueue(false);
+        }
+
+        const res = await atelierApiFetch('/api/pantry/state', { method: 'GET' });
+        if (!res) return false;
+        if (res.status === 404 || res.status === 405) {
+          window.__atelierStaticHostOnly = true;
+          return false;
+        }
+        if (!res.ok) return false;
         const liveDoc = await res.json();
         if (!liveDoc || typeof liveDoc !== 'object' || !liveDoc.pantryStock || typeof liveDoc.pantryStock !== 'object') return false;
 
-        window.LIVE_PANTRY_SSOT = liveDoc;
-        pantryStock = Object.assign({}, liveDoc.pantryStock);
-        if (liveDoc.pantryCardUnits && typeof liveDoc.pantryCardUnits === 'object') {
-          window.pantryCardUnits = Object.assign(window.pantryCardUnits || {}, liveDoc.pantryCardUnits);
+        const serverSeq = parseInt(liveDoc.seq || liveDoc.leveldb_seq || 0, 10) || 0;
+        const localSeq = parseInt(meta.seq || 0, 10) || 0;
+        const serverEpoch = Date.parse(liveDoc.updated_at || '') || 0;
+        const localEpoch = Date.parse(meta.clientUpdatedAt || '') || 0;
+
+        // PILAR 3: Auto-Rescate Transparente de cualquier teléfono con datos previos > servidor o pendientes
+        const needsAutoRescue = (
+          (!meta.hydratedOnce && _hasUnrescuedLocalPhoneChanges(liveDoc)) ||
+          (window.__preBootHadLocalState && localSeq > serverSeq) ||
+          (meta.syncPending && (localSeq > serverSeq || (localEpoch > 0 && localEpoch > serverEpoch)))
+        );
+
+        if (needsAutoRescue) {
+          // Restaurar íntegramente el snapshot pre-boot del dispositivo móvil antes de enviar el rescate
+          const pre = window.__preBootParsedState;
+          if (pre && typeof pre === 'object' && pre.pantryStock && typeof pre.pantryStock === 'object') {
+            pantryStock = Object.assign({}, pantryStock, pre.pantryStock);
+            if (Array.isArray(pre.selectedHarvest) && pre.selectedHarvest.length > 0) selectedHarvest = [...pre.selectedHarvest];
+            if (Array.isArray(pre.customFarmItems)) customFarmItems = [...pre.customFarmItems];
+            if (Array.isArray(pre.deletedFarmItems)) deletedFarmItems = [...pre.deletedFarmItems];
+            if (Array.isArray(pre.deletedPantryItems)) deletedPantryItems = [...pre.deletedPantryItems];
+            if (pre.checkedInMeals && typeof pre.checkedInMeals === 'object') {
+              checkedInMeals = JSON.parse(JSON.stringify(pre.checkedInMeals));
+              window.CHECKED_IN_MEALS = checkedInMeals;
+            }
+            if (pre.deductedMealIds && typeof pre.deductedMealIds === 'object') {
+              deductedMealIds = JSON.parse(JSON.stringify(pre.deductedMealIds));
+              window.DEDUCTED_MEAL_IDS = deductedMealIds;
+            }
+          }
+          meta.seq = Math.max(localSeq, serverSeq) + 1;
+          meta.clientUpdatedAt = meta.clientUpdatedAt || new Date().toISOString();
+          meta.syncPending = true;
+          saveAppState({ syncRemote: false });
+          setAtelierSyncMeta(meta);
+          return await flushAtelierSyncQueue(true);
         }
-        if (liveDoc.pantryStockInventory && typeof liveDoc.pantryStockInventory === 'object') {
-          window.PANTRY_STOCK_INVENTORY = Object.assign(window.PANTRY_STOCK_INVENTORY || {}, liveDoc.pantryStockInventory);
+
+        if (!meta.hydratedOnce || serverSeq > (meta.baseSeq || 0) || forceCheck) {
+          applyServerSSOTStateToMemory(liveDoc);
+          setAtelierSyncMeta({
+            seq: serverSeq,
+            baseSeq: serverSeq,
+            serverUpdatedAt: liveDoc.updated_at || '',
+            clientUpdatedAt: liveDoc.updated_at || '',
+            syncPending: false,
+            pendingCount: 0,
+            hydratedOnce: true
+          });
         }
-        if (Array.isArray(liveDoc.selectedHarvest) && liveDoc.selectedHarvest.length > 0) {
-          selectedHarvest = [...liveDoc.selectedHarvest];
-        }
-        if (Array.isArray(liveDoc.deletedFarmItems)) {
-          deletedFarmItems = [...liveDoc.deletedFarmItems];
-        }
-        if (Array.isArray(liveDoc.deletedPantryItems)) {
-          deletedPantryItems = [...liveDoc.deletedPantryItems];
-        }
-        consolidateAndPurgePantryInventory();
-        saveAppState({ syncRemote: false });
-        if (typeof initSetupPanel === 'function') initSetupPanel();
-        if (typeof render3DShoppingList === 'function') render3DShoppingList();
         return true;
       } catch (_) {
+        renderAtelierOfflineBanner();
         return false;
       }
     }
@@ -7586,7 +8015,18 @@ let pantryStock = {
             }
           });
         }
+        const nowIso = new Date().toISOString();
+        const curMeta = getAtelierSyncMeta();
+        if (syncRemote) {
+          curMeta.seq = Math.max(parseInt(curMeta.seq || 0, 10), parseInt((window.LIVE_PANTRY_SSOT && (window.LIVE_PANTRY_SSOT.seq || window.LIVE_PANTRY_SSOT.leveldb_seq)) || 0, 10)) + 1;
+          curMeta.clientUpdatedAt = nowIso;
+          curMeta.syncPending = true;
+          curMeta.pendingCount = (parseInt(curMeta.pendingCount, 10) || 0) + 1;
+          setAtelierSyncMeta(curMeta);
+        }
         const state = {
+          seq: curMeta.seq || 0,
+          clientUpdatedAt: curMeta.clientUpdatedAt || nowIso,
           activeWeek,
           activeDiners,
           selectedHarvest,
@@ -7608,10 +8048,11 @@ let pantryStock = {
           v69_ponche_navideno_33plus_sync: true,
           v69_ponche_navideno_double_tasting_sync: true,
           v69_egm_button_cert_rev27: true,
+          v70_live_ssot_shield_rev32: true,
           checkedRows,
           customShopItems,
           selectedIdx,
-          lastSelectedDate: new Date().toISOString().slice(0, 10),
+          lastSelectedDate: nowIso.slice(0, 10),
           mealDinersState,
           customDishesState,
           dispatchedMeals,
@@ -7626,52 +8067,21 @@ let pantryStock = {
         try {
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
         } catch (quotaErr) {
-          const compactState = Object.assign({}, state, { customGeneratedWeeks: {} });
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(compactState));
+          try {
+            const compactState = Object.assign({}, state, { customGeneratedWeeks: {} });
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(compactState));
+          } catch (_) {}
         }
-        localStorage.setItem('nutriketo_app_version', CURRENT_APP_VERSION);
-        const ssotPayload = {
-          updatedAt: new Date().toISOString(),
-          v69_egm_button_cert_rev27: true,
-          activeWeek,
-          activeDiners,
-          selectedHarvest,
-          customFarmItems,
-          deletedFarmItems,
-          deletedPantryItems,
-          pantryStock,
-          pantryCardUnits: window.pantryCardUnits || {},
-          pantryStockInventory: window.PANTRY_STOCK_INVENTORY || {},
-          checkedInMeals: window.CHECKED_IN_MEALS || checkedInMeals || {},
-          deductedMealIds: window.DEDUCTED_MEAL_IDS || deductedMealIds || {},
-          mealDinersState: mealDinersState || {},
-          dispatchedMeals: window.DISPATCHED_MEALS || dispatchedMeals || {}
-        };
-        if (syncRemote && typeof fetch === 'function' && typeof window !== 'undefined' && window.location) {
-          const isLocal = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-          const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
-          if (isLocal && isOnline) {
-            fetch('/api/pantry/save-ssot', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(ssotPayload),
-              keepalive: true
-            }).then((res) => {
-              if (res && res.ok) {
-                window.__nutriketoBackendUnreachable = false;
-              } else if (typeof showToast === 'function') {
-                showToast('⚠️ No se pudo sincronizar pantry_live_state.json con el servidor local.', 'warning');
-              }
-            }).catch(() => {
-              if (!window.__nutriketoBackendUnreachable && typeof showToast === 'function') {
-                showToast('⚠️ Servidor local desconectado: cambios guardados solo en navegador. Inicia FastAPI para persistir en disco.', 'warning');
-              }
-              window.__nutriketoBackendUnreachable = true;
-            });
-          }
+        _safeLsSet('nutriketo_app_version', CURRENT_APP_VERSION);
+
+        if (syncRemote && canUseAtelierServerApi()) {
+          if (__atelierSyncDebounceTimer) clearTimeout(__atelierSyncDebounceTimer);
+          __atelierSyncDebounceTimer = setTimeout(() => {
+            flushAtelierSyncQueue(false);
+          }, 220);
         }
       } catch(e) {
-        console.error("Error al guardar localStorage:", e);
+        console.error("Error al guardar estado local:", e);
       }
     }
 
@@ -7732,18 +8142,11 @@ let pantryStock = {
         window.LIVE_PANTRY_SSOT = fullSSOT;
 
         let backendSaved = false;
-        if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location) {
-          const isLocal = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-          if (isLocal) {
-            try {
-              const res = await fetch('/api/pantry/save-ssot', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(fullSSOT)
-              });
-              if (res && res.ok) backendSaved = true;
-            } catch (_) {}
-          }
+        if (canUseAtelierServerApi() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+          try {
+            const syncOk = await flushAtelierSyncQueue(false);
+            if (syncOk) backendSaved = true;
+          } catch (_) {}
         }
 
         if (promptFileSave && !backendSaved) {
@@ -9373,26 +9776,26 @@ function sanitizeMarketRawMaterial(rawName) {
     return rawName.trim();
   }
   let clean = rawName
-    .replace(/\\\\s*\\(\\\\s*\\d+°C\\\\s*\\)/gi, '')
-    .replace(/\s*\d+°C/gi, '')
-    .replace(/\s*\(\s*para\s+agua\s+de\s+pochado\s*\)/gi, '')
-    .replace(/\s+para\s+agua\s+de\s+pochado/gi, '')
-    .replace(/\s+y\s+agua\s+tibia/gi, '')
-    .replace(/\s+fr[íi]a\s+para\s+hidratar/gi, '')
-    .replace(/\s+para\s+hidratar/gi, '')
-    .replace(/\s+para\s+pochado/gi, '')
-    .replace(/\s+para\s+cocci[oó]n/gi, '')
-    .replace(/\s+en\s+l[aá]minas(\s+finas)?/gi, '')
-    .replace(/\s+en\s+cubos/gi, '')
-    .replace(/\s+en\s+guacamole/gi, '')
-    .replace(/\s+en\s+bastones/gi, '')
-    .replace(/\s+trocead[oa]s?/gi, '')
-    .replace(/\s+picad[oa]s?/gi, '')
-    .replace(/\s+rostizad[oa]s?/gi, '')
-    .replace(/\s+saltead[oa]s?/gi, '')
-    .replace(/\s+en\s+tiras/gi, '')
-    .replace(/\s+desmenuzad[oa]s?/gi, '')
-    .replace(/\s+finamente\b/gi, '')
+    .replace(/\\s*\\(\\s*\\d+°C\\s*\\)/gi, '')
+    .replace(/\\s*\\d+°C/gi, '')
+    .replace(/\\s*\\(\\s*para\\s+agua\\s+de\\s+pochado\\s*\\)/gi, '')
+    .replace(/\\s+para\\s+agua\\s+de\\s+pochado/gi, '')
+    .replace(/\\s+y\\s+agua\\s+tibia/gi, '')
+    .replace(/\\s+fr[íi]a\\s+para\\s+hidratar/gi, '')
+    .replace(/\\s+para\\s+hidratar/gi, '')
+    .replace(/\\s+para\\s+pochado/gi, '')
+    .replace(/\\s+para\\s+cocci[oó]n/gi, '')
+    .replace(/\\s+en\\s+l[aá]minas(\\s+finas)?/gi, '')
+    .replace(/\\s+en\\s+cubos/gi, '')
+    .replace(/\\s+en\\s+guacamole/gi, '')
+    .replace(/\\s+en\\s+bastones/gi, '')
+    .replace(/\\s+trocead[oa]s?/gi, '')
+    .replace(/\\s+picad[oa]s?/gi, '')
+    .replace(/\\s+rostizad[oa]s?/gi, '')
+    .replace(/\\s+saltead[oa]s?/gi, '')
+    .replace(/\\s+en\\s+tiras/gi, '')
+    .replace(/\\s+desmenuzad[oa]s?/gi, '')
+    .replace(/\\s+finamente\\b/gi, '')
     .trim();
 
   const lower = clean.toLowerCase();
@@ -9433,16 +9836,16 @@ function processMarketItem(rawName, totalQty, unit) {
   }
 
   let cleanStr = rawName
-    .replace(/\s*\(\s*\d+°C\s*\)/gi, '')
-    .replace(/\s*\d+°C/gi, '')
-    .replace(/\s*\(\s*para\s+agua\s+de\s+pochado\s*\)/gi, '')
-    .replace(/\s+para\s+agua\s+de\s+pochado/gi, '')
-    .replace(/\s+y\s+agua\s+tibia/gi, '')
-    .replace(/\s+fr[íi]a\s+para\s+hidratar/gi, '')
-    .replace(/\s+para\s+hidratar/gi, '')
-    .replace(/\s+para\s+pochado/gi, '')
-    .replace(/\s+para\s+cocci[oó]n/gi, '')
-    .replace(/\s+finamente\b/gi, '')
+    .replace(/\\s*\\(\\s*\\d+°C\\s*\\)/gi, '')
+    .replace(/\\s*\\d+°C/gi, '')
+    .replace(/\\s*\\(\\s*para\\s+agua\\s+de\\s+pochado\\s*\\)/gi, '')
+    .replace(/\\s+para\\s+agua\\s+de\\s+pochado/gi, '')
+    .replace(/\\s+y\\s+agua\\s+tibia/gi, '')
+    .replace(/\\s+fr[íi]a\\s+para\\s+hidratar/gi, '')
+    .replace(/\\s+para\\s+hidratar/gi, '')
+    .replace(/\\s+para\\s+pochado/gi, '')
+    .replace(/\\s+para\\s+cocci[oó]n/gi, '')
+    .replace(/\\s+finamente\\b/gi, '')
     .trim();
 
   const lower = cleanStr.toLowerCase();
@@ -13553,8 +13956,7 @@ function renderRecipes(day, activeDiners) {
       <script>
     document.addEventListener('DOMContentLoaded', () => {
       try {
-        const LEGACY_CERT_SW_REV = 'nutriketo-v36-6-rev26-friday-double-punch-tasting';
-        const ACTIVE_SW_REV = 'nutriketo-v36-6-rev32-live-ssot-shield';
+        const ACTIVE_SW_REV = 'atelier-tilo-ea-server-v1-rev34';
         if ('caches' in window) {
           caches.keys().then((keys) => {
             keys.forEach((k) => {
@@ -13563,19 +13965,51 @@ function renderRecipes(day, activeDiners) {
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator && window.location && window.location.protocol !== 'file:' && navigator.onLine !== false) {
-          navigator.serviceWorker.register('./sw.js?v=' + ACTIVE_SW_REV).catch(() => {});
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
         }
         if (typeof loadAppState === 'function') loadAppState();
         if (typeof initSetupPanel === 'function') initSetupPanel();
+        renderAtelierOfflineBanner();
         if (typeof hydrateFromLiveBackendSSOT === 'function') {
-          hydrateFromLiveBackendSSOT().catch(() => {});
+          hydrateFromLiveBackendSSOT(false).catch(() => {});
         }
+
+        // Reactividad automática al recuperar red o foco (RULE-2026-CROSS-DEVICE-MIRROR-001 §5.5)
+        window.addEventListener('online', () => {
+          renderAtelierOfflineBanner();
+          flushAtelierSyncQueue(false).then(() => hydrateFromLiveBackendSSOT(true)).catch(() => {});
+        });
+        window.addEventListener('offline', () => {
+          renderAtelierOfflineBanner();
+        });
+        const _triggerFocusReconciliation = () => {
+          const nowMs = Date.now();
+          const meta = getAtelierSyncMeta();
+          if (meta.syncPending) {
+            flushAtelierSyncQueue(false).catch(() => {});
+            return;
+          }
+          if (nowMs - __atelierLastFocusSyncMs >= 30000 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+            __atelierLastFocusSyncMs = nowMs;
+            hydrateFromLiveBackendSSOT(false).catch(() => {});
+          }
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') _triggerFocusReconciliation();
+        });
+        window.addEventListener('focus', _triggerFocusReconciliation);
+
         window.addEventListener('beforeunload', () => {
           if (__pantryLiveInputTimer) {
             clearTimeout(__pantryLiveInputTimer);
             __pantryLiveInputTimer = null;
             flushDomPantryInputsToMemory();
             saveAppState({ syncRemote: true });
+          }
+          if (__atelierSyncDebounceTimer) {
+            clearTimeout(__atelierSyncDebounceTimer);
+            __atelierSyncDebounceTimer = null;
+            flushAtelierSyncQueue(false);
           }
         });
         if (typeof syncCustomWeeksDropdowns === 'function') syncCustomWeeksDropdowns();
@@ -13658,6 +14092,26 @@ function renderRecipes(day, activeDiners) {
     shutil.copy("expediente_nutriketo.html", "atelier.html")
     if os.path.exists("app/static"):
         shutil.copy("expediente_nutriketo.html", "app/static/index.html")
+        if os.path.exists("sw.js"):
+            shutil.copy("sw.js", "app/static/sw.js")
+
+    # Verificación Fail-Fast de Paridad SHA-256 (RULE-2026-CROSS-DEVICE-MIRROR-001 §2)
+    import hashlib
+    def _sha256_file(p):
+        with open(p, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+
+    html_targets = ["expediente_nutriketo.html", "index.html", "atelier.html"]
+    if os.path.exists("app/static/index.html"):
+        html_targets.append("app/static/index.html")
+    html_hashes = {t: _sha256_file(t) for t in html_targets}
+    if len(set(html_hashes.values())) != 1:
+        print(f"[FATAL SHA-256 MISMATCH] Divergencia detectada en espejos HTML: {html_hashes}", file=sys.stderr)
+        sys.exit(1)
+    if os.path.exists("sw.js") and os.path.exists("app/static/sw.js"):
+        if _sha256_file("sw.js") != _sha256_file("app/static/sw.js"):
+            print("[FATAL SHA-256 MISMATCH] Divergencia entre sw.js y app/static/sw.js", file=sys.stderr)
+            sys.exit(1)
 
     print("TODAS LAS 3 CORRECCIONES APLICADAS Y RECOMPILADAS CON ÉXITO:")
     print(" 1. Insumos 100% Granulares (Desagrupados).")

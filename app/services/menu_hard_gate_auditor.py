@@ -7,6 +7,7 @@ contra las 8 Reglas Duras Canónicas [R1]–[R8] y reconciliando matemáticament
 """
 
 import json
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -557,13 +558,26 @@ S48_CONSOLIDATED_NOV19_PANTRY_STOCK: Dict[str, Tuple[float, str]] = dict(DEFAULT
 LIVE_PANTRY_SSOT_PATH: Path = Path(__file__).resolve().parents[2] / "pantry_live_state.json"
 
 
-def load_live_pantry_ssot(skip_chrome_sync: bool = False) -> Dict[str, Any]:
+def _resolve_active_ssot_path(override_path: Optional[Path] = None) -> Path:
+    if override_path is not None:
+        return Path(override_path)
+    try:
+        from app.config import settings
+        vault_path = settings.get_pantry_ssot_path()
+        if vault_path.exists() or os.getenv("ATELIER_VAULT_DIR", "").strip():
+            return vault_path
+    except Exception:
+        pass
+    return LIVE_PANTRY_SSOT_PATH
+
+
+def load_live_pantry_ssot(skip_chrome_sync: bool = False, target_path: Optional[Path] = None) -> Dict[str, Any]:
     """
-    Lee `pantry_live_state.json` como Fuente Única de Verdad (SSOT) en vivo
-    (sincronizando antes contra el LevelDB de Chrome local en modo lectura compartida)
-    y sincroniza `DEFAULT_PANTRY_STOCK` y `DEFAULT_FARM_HARVEST`.
+    Lee `pantry_live_state.json` desde la Bóveda activa (`C:\\TILO\\Vaults\\Atelier\\` o raíz local)
+    como Fuente Única de Verdad (SSOT) y sincroniza `DEFAULT_PANTRY_STOCK` y `DEFAULT_FARM_HARVEST`.
     """
-    if not skip_chrome_sync:
+    from app.config import settings
+    if not skip_chrome_sync and settings.CHROME_LOCAL_SYNC_ENABLED:
         try:
             from app.services.pantry_ssot_sync import sync_pantry_ssot_from_chrome
 
@@ -571,14 +585,17 @@ def load_live_pantry_ssot(skip_chrome_sync: bool = False) -> Dict[str, Any]:
         except Exception:
             pass
 
-    if not LIVE_PANTRY_SSOT_PATH.exists():
+    active_ssot_path = _resolve_active_ssot_path(target_path)
+    if not active_ssot_path.exists() and LIVE_PANTRY_SSOT_PATH.exists():
+        active_ssot_path = LIVE_PANTRY_SSOT_PATH
+    if not active_ssot_path.exists():
         return {
             "auditor_pantry": dict(DEFAULT_PANTRY_STOCK),
             "farm_harvest": list(DEFAULT_FARM_HARVEST),
             "raw_state": {},
         }
     try:
-        raw_state = json.loads(LIVE_PANTRY_SSOT_PATH.read_text(encoding="utf-8"))
+        raw_state = json.loads(active_ssot_path.read_text(encoding="utf-8"))
         quarantine_keys = set((raw_state.get("quarantineItems") or {}).keys()) | {"Chile serrano", "Rajas de jalapeño", "Tajín", "Chile chipotle"}
         deleted_keys = set(raw_state.get("deletedPantryItems") or [])
         aud_map: Dict[str, Tuple[float, str]] = {}
@@ -641,22 +658,33 @@ def load_live_pantry_ssot(skip_chrome_sync: bool = False) -> Dict[str, Any]:
         }
 
 
-def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
+def save_live_pantry_ssot(payload: Dict[str, Any], target_path: Optional[Path] = None) -> Dict[str, Any]:
     """
-    Persiste en disco `pantry_live_state.json` a partir del payload enviado por la UI
+    Persiste en disco `pantry_live_state.json` en la Bóveda activa a partir del payload enviado por la UI
     y actualiza en memoria `DEFAULT_PANTRY_STOCK` y `DEFAULT_FARM_HARVEST`.
     """
     from datetime import datetime
 
+    active_ssot_path = _resolve_active_ssot_path(target_path)
     existing: Dict[str, Any] = {}
-    if LIVE_PANTRY_SSOT_PATH.exists():
+    if active_ssot_path.exists():
+        try:
+            existing = json.loads(active_ssot_path.read_text(encoding="utf-8"))
+        except Exception:
+            existing = {}
+    elif LIVE_PANTRY_SSOT_PATH.exists():
         try:
             existing = json.loads(LIVE_PANTRY_SSOT_PATH.read_text(encoding="utf-8"))
         except Exception:
             existing = {}
 
-    if existing.get("v69_egm_button_cert_rev27") and not payload.get("v69_egm_button_cert_rev27") and "auditor_pantry" not in payload:
-        return load_live_pantry_ssot()
+    if (
+        existing.get("v69_egm_button_cert_rev27")
+        and not payload.get("v69_egm_button_cert_rev27")
+        and not payload.get("auto_rescue")
+        and "auditor_pantry" not in payload
+    ):
+        return load_live_pantry_ssot(skip_chrome_sync=True, target_path=active_ssot_path)
 
     merged = dict(existing)
     for key in (
@@ -673,6 +701,10 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
         "checkedInMeals",
         "deductedMealIds",
         "mealDinersState",
+        "checkedRows",
+        "customGeneratedWeeks",
+        "customDishesState",
+        "mealFeedbackLedger",
     ):
         if key in payload and payload[key] is not None:
             merged[key] = payload[key]
@@ -683,6 +715,7 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
     merged["v69_ponche_navideno_33plus_sync"] = True
     merged["v69_ponche_navideno_double_tasting_sync"] = True
     merged["v69_egm_button_cert_rev27"] = True
+    merged["v70_live_ssot_shield_rev32"] = True
     merged["updated_at"] = datetime.now().isoformat()
     merged["api_saved_epoch"] = _t_save.time()
     merged["extracted_from"] = "Live UI API Sync (/api/pantry/save-ssot)"
@@ -730,8 +763,11 @@ def save_live_pantry_ssot(payload: Dict[str, Any]) -> Dict[str, Any]:
     merged["pantryCardUnits"] = pcu
     merged["auditorPantryStock"] = aud_stock
 
-    LIVE_PANTRY_SSOT_PATH.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
-    return load_live_pantry_ssot(skip_chrome_sync=True)
+    active_ssot_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_ssot = active_ssot_path.with_suffix(active_ssot_path.suffix + ".tmp")
+    tmp_ssot.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(str(tmp_ssot), str(active_ssot_path))
+    return load_live_pantry_ssot(skip_chrome_sync=True, target_path=active_ssot_path)
 
 
 

@@ -21,8 +21,13 @@ from app.logger import logger
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Iniciando Arquitectura Herami API Server — Atelier T.I.L.O.®...")
+    logger.info("Iniciando Arquitectura Herami API Server — Atelier T.I.L.O.® (EA_SERVER Standard)...")
     init_db()
+    try:
+        from app.services.vault_ssot_store import ensure_vault_initialized
+        ensure_vault_initialized()
+    except Exception as exc:
+        logger.warning(f"Inicialización diferida de bóveda SSOT: {exc}")
     yield
     logger.info("Deteniendo Arquitectura Herami API Server...")
 
@@ -93,7 +98,18 @@ def read_service_worker():
 @app.get("/favicon.ico")
 def read_favicon():
     from fastapi.responses import Response
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    svg_icon = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        '<polygon points="32,4 58,19 58,45 32,60 6,45 6,19" fill="#3AAA35"/>'
+        '<text x="32" y="41" font-family="Arial,sans-serif" font-size="26" font-weight="bold" fill="#ffffff" text-anchor="middle">T</text>'
+        '</svg>'
+    )
+    return Response(
+        content=svg_icon,
+        status_code=status.HTTP_200_OK,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 @app.get("/mobile", response_class=HTMLResponse)
 def read_mobile():
@@ -229,40 +245,52 @@ def compile_phases(request: CompilePhasesRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/health", status_code=status.HTTP_200_OK)
+async def healthcheck_vault():
+    """
+    Endpoint de salud para NSSM (`127.0.0.1:8002`), Caddy (`:8402`) e IIS Application Initialization (`AlwaysRunning`).
+    """
+    from app.services.vault_ssot_store import get_vault_health_summary
+    return get_vault_health_summary()
+
+
+@app.post("/api/pantry/state", status_code=status.HTTP_200_OK)
 @app.post("/api/v1/inventory/live-sync", status_code=status.HTTP_200_OK)
 @app.post("/api/pantry/save-ssot", status_code=status.HTTP_200_OK)
 async def live_sync_inventory_snapshot(payload: dict):
     """
-    Persiste en tiempo real cualquier cambio de inventario realizado en el navegador
-    (Alacena, Cuarentena y Cosecha Activa en Granja El Herami) hacia `pantry_live_state.json`
-    y actualiza en vivo `DEFAULT_PANTRY_STOCK` en `menu_hard_gate_auditor.py`.
+    Persiste atómicamente cualquier cambio de inventario, check-in o auto-rescate móvil en la Bóveda SSOT
+    (`SQLite WAL` + espejo `pantry_live_state.json`) bajo resolución Last-Write-Wins (`seq` / `updated_at`)
+    y Regla Anti-Bucle (`HTTP 409 Conflict` ante paquetes offline obsoletos).
     """
-    import json
-    from app.services.menu_hard_gate_auditor import save_live_pantry_ssot
+    from fastapi.responses import JSONResponse
+    from app.services.vault_ssot_store import apply_ssot_state_mutation
     try:
-        root_dir = os.path.dirname(os.path.dirname(__file__))
-        target_path = os.path.join(root_dir, "live_inventory_state.json")
-        with open(target_path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-        ssot_res = save_live_pantry_ssot(payload)
+        result = apply_ssot_state_mutation(payload if isinstance(payload, dict) else {})
+        if result.get("conflict"):
+            return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=result)
         return {
-            "status": "synced",
+            "status": result["status"],
+            "seq": result["seq"],
+            "updated_at": result["updated_at"],
+            "sha256": result["sha256"],
             "path": "pantry_live_state.json",
-            "items_count": len(ssot_res.get("auditor_pantry", {})),
+            "items_count": result["items_count"],
+            "state": result["state"],
         }
     except Exception as e:
         logger.error(f"Error en live_sync_inventory_snapshot: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/pantry/state", status_code=status.HTTP_200_OK)
 @app.get("/api/pantry/live-state", status_code=status.HTTP_200_OK)
 async def get_live_pantry_ssot():
     """
-    Retorna el estado SSOT vivo almacenado en `pantry_live_state.json`.
+    Retorna el estado autoritativo SSOT desde la Bóveda (`SQLite WAL` + `pantry_live_state.json`).
     """
-    from app.services.menu_hard_gate_auditor import load_live_pantry_ssot
-    res = load_live_pantry_ssot()
-    return res.get("raw_state", {})
+    from app.services.vault_ssot_store import get_authoritative_ssot_state
+    return get_authoritative_ssot_state()
 
 
 @app.post("/api/menu/generate-next-week", status_code=status.HTTP_200_OK)
@@ -288,7 +316,10 @@ async def generate_next_week_egm_endpoint(payload: Optional[dict] = None):
     body = payload if isinstance(payload, dict) else {}
     dry_run = bool(body.get("dry_run", False))
     diners_count = int(body.get("diners_count", 6) or 6)
+    from app.config import settings
     root_dir = os.path.dirname(os.path.dirname(__file__))
+    vault_dir = str(settings.get_vault_dir())
+    search_dirs = [vault_dir] if os.path.abspath(vault_dir) == os.path.abspath(root_dir) else [vault_dir, root_dir]
 
     try:
         live_override = body.get("live_state_override")
@@ -315,10 +346,12 @@ async def generate_next_week_egm_endpoint(payload: Optional[dict] = None):
             target_week = int(req_target)
         else:
             existing_nums = [47]
-            for fn in os.listdir(root_dir):
-                m_f = re.match(r"^semana_(\d+)_master\.json$", fn)
-                if m_f:
-                    existing_nums.append(int(m_f.group(1)))
+            for s_dir in search_dirs:
+                if os.path.isdir(s_dir):
+                    for fn in os.listdir(s_dir):
+                        m_f = re.match(r"^semana_(\d+)_master\.json$", fn)
+                        if m_f:
+                            existing_nums.append(int(m_f.group(1)))
             target_week = max(active_wnum + 1, max(existing_nums) + 1)
 
         if target_week <= 47:
@@ -345,10 +378,12 @@ async def generate_next_week_egm_endpoint(payload: Optional[dict] = None):
             if prev_num in by_num:
                 history_weeks.append(by_num[prev_num])
             else:
-                p_path = os.path.join(root_dir, f"semana_{prev_num}_master.json")
-                if os.path.exists(p_path):
-                    with open(p_path, "r", encoding="utf-8") as f_prev:
-                        history_weeks.append(json.load(f_prev))
+                for s_dir in search_dirs:
+                    p_path = os.path.join(s_dir, f"semana_{prev_num}_master.json")
+                    if os.path.exists(p_path):
+                        with open(p_path, "r", encoding="utf-8") as f_prev:
+                            history_weeks.append(json.load(f_prev))
+                        break
 
         prev_week_plan = history_weeks[-1] if history_weeks else None
         projected_rollover = compute_projected_week_closing_stock(
@@ -379,7 +414,8 @@ async def generate_next_week_egm_endpoint(payload: Optional[dict] = None):
 
         persisted_path = None
         if not dry_run:
-            out_path = os.path.join(root_dir, f"semana_{target_week}_master.json")
+            os.makedirs(vault_dir, exist_ok=True)
+            out_path = os.path.join(vault_dir, f"semana_{target_week}_master.json")
             with open(out_path, "w", encoding="utf-8") as f_out:
                 json.dump(week_plan, f_out, ensure_ascii=False, indent=2)
             persisted_path = f"semana_{target_week}_master.json"

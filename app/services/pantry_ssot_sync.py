@@ -543,72 +543,71 @@ def _parse_wal_log_bytes(data: bytes) -> List[Tuple[int, str, str]]:
     return results
 
 
-def extract_latest_chrome_nutriketo_state() -> Optional[Dict[str, Any]]:
+def extract_latest_chrome_nutriketo_state(min_mtime: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """
     Copia en modo lectura compartida (`FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`)
-    los archivos `.ldb` y `.log` del perfil de Chrome a una carpeta temporal, extrae todos los
-    snapshots de `nutriketo_app_state_v42_2_exact_units` y retorna el de mayor número de secuencia.
+    los archivos `.ldb` y `.log` del perfil de Chrome, extrae los snapshots de
+    `nutriketo_app_state_v42_2_exact_units` y retorna el de mayor número de secuencia.
     """
-    candidates: List[Tuple[int, str, str, Dict[str, Any]]] = []
+    candidates: List[Tuple[int, str, str, Dict[str, Any], float]] = []
 
+    import time as _t_mod
+    cutoff_mtime = float(min_mtime) if (min_mtime is not None and min_mtime > 0) else (_t_mod.time() - (3 * 86400))
     for leveldb_dir in CHROME_LEVELDB_DIRS:
         if not os.path.isdir(leveldb_dir):
             continue
-        temp_dir = tempfile.mkdtemp(prefix="tilo_chrome_ls_")
-        try:
-            for fname in os.listdir(leveldb_dir):
-                if not (fname.endswith(".ldb") or fname.endswith(".log")):
+        dir_entries = []
+        for fname in os.listdir(leveldb_dir):
+            if not (fname.endswith(".ldb") or fname.endswith(".log")):
+                continue
+            src_path = os.path.join(leveldb_dir, fname)
+            try:
+                mt = os.path.getmtime(src_path)
+            except Exception:
+                continue
+            if mt >= cutoff_mtime:
+                dir_entries.append((mt, fname, src_path))
+        dir_entries.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        for mt, fname, src_path in dir_entries[:8]:
+            try:
+                raw = _win32_shared_read_bytes(src_path)
+            except Exception:
+                continue
+            if b"nutriketo" not in raw:
+                continue
+            records = _parse_sstable_bytes(raw) if fname.endswith(".ldb") else _parse_wal_log_bytes(raw)
+            for seq, key_str, val_str in records:
+                if "nutriketo_app_state_v42_2_exact_units" not in key_str:
                     continue
-                src_path = os.path.join(leveldb_dir, fname)
-                dst_path = os.path.join(temp_dir, fname)
                 try:
-                    raw = _win32_shared_read_bytes(src_path)
-                    with open(dst_path, "wb") as f:
-                        f.write(raw)
+                    parsed = json.loads(val_str)
+                    if isinstance(parsed, dict) and "pantryStock" in parsed:
+                        candidates.append((seq, fname, key_str, parsed, mt))
                 except Exception:
                     continue
-
-            for fname in sorted(os.listdir(temp_dir)):
-                fpath = os.path.join(temp_dir, fname)
-                try:
-                    with open(fpath, "rb") as f:
-                        raw = f.read()
-                except Exception:
-                    continue
-                records = _parse_sstable_bytes(raw) if fname.endswith(".ldb") else _parse_wal_log_bytes(raw)
-                for seq, key_str, val_str in records:
-                    if "nutriketo_app_state_v42_2_exact_units" not in key_str:
-                        continue
-                    try:
-                        parsed = json.loads(val_str)
-                        if isinstance(parsed, dict) and "pantryStock" in parsed:
-                            candidates.append((seq, fname, key_str, parsed))
-                    except Exception:
-                        continue
-        finally:
-            shutil.rmtree(temp_dir, ignore_errors=True)
 
     if not candidates:
         return None
 
     candidates.sort(key=lambda item: item[0], reverse=True)
     max_seq = candidates[0][0]
-    best_seq, best_file, best_key, best_state = candidates[0]
+    best_seq, best_file, best_key, best_state, best_mtime = candidates[0]
 
     # Si el registro más alto es `270423` (el reset automático de v55 cuando el usuario refrescó github.io),
     # recuperar la captura manual real del usuario en `015745.ldb` (`seq=270082`, con `Pechuga de pavo == 1400`
     # y `Flat steak == 0`), guardando `max_seq` como marca de agua para que cualquier edición posterior (> 270423) gane.
     if max_seq <= 270423:
-        for seq, fname, key_str, state in candidates:
+        for seq, fname, key_str, state, mt in candidates:
             ps = state.get("pantryStock") or {}
             if ps.get("Pechuga de pavo") == 1400 and ps.get("Flat steak") == 0:
-                best_seq, best_file, best_key, best_state = max_seq, fname, key_str, state
+                best_seq, best_file, best_key, best_state, best_mtime = max_seq, fname, key_str, state, mt
                 break
 
     origin = best_key.split("\x00")[0].lstrip("_")
     return {
         "leveldb_seq": best_seq,
         "leveldb_file": best_file,
+        "file_mtime": best_mtime,
         "origin": origin,
         "state": best_state,
     }
@@ -697,8 +696,8 @@ def build_ssot_document_from_ui_state(
             canonical_pantry_for_auditor[c_name] = [aud_qty, aud_unit]
 
     meta = source_meta or {}
-    for t_name, (t_qty, t_unit) in V68_CONSOLIDATED_NOV19_2026_STOCK_OVERRIDES.items():
-        if not ui_state.get("v68_consolidated_19nov2026_sync") or t_name not in ui_pantry_stock:
+    if not ui_state.get("v68_consolidated_19nov2026_sync"):
+        for t_name, (t_qty, t_unit) in V68_CONSOLIDATED_NOV19_2026_STOCK_OVERRIDES.items():
             ui_pantry_stock[t_name] = int(t_qty) if t_qty == int(t_qty) else t_qty
             ui_pantry_units[t_name] = t_unit
             if t_name not in PROHIBITED_ITEMS:
@@ -787,6 +786,7 @@ def build_ssot_document_from_ui_state(
         "leveldb_seq": int(meta.get("leveldb_seq", 286761)),
         "updated_at": datetime.now().isoformat(),
         "v69_egm_button_cert_rev27": bool(ui_state.get("v69_egm_button_cert_rev27", True)),
+        "v70_live_ssot_shield_rev32": bool(ui_state.get("v70_live_ssot_shield_rev32", True)),
         "activeWeek": ui_state.get("activeWeek", "Semana 47 (15 al 21 de Noviembre de 2026)"),
         "activeDiners": ui_state.get("activeDiners", 6),
         "selectedHarvest": list(
@@ -1164,18 +1164,42 @@ def sync_pantry_ssot_from_chrome(force: bool = False) -> Optional[Dict[str, Any]
     import time as _time_mod
     global _LAST_CHROME_SYNC_MONO, _LAST_CHROME_SYNC_RESULT
     now_mono = _time_mod.monotonic()
-    if not force and _LAST_CHROME_SYNC_RESULT is not None and (now_mono - _LAST_CHROME_SYNC_MONO) < 20.0:
+    if not force and _LAST_CHROME_SYNC_RESULT is not None and (now_mono - _LAST_CHROME_SYNC_MONO) < 120.0:
         return _LAST_CHROME_SYNC_RESULT
 
     existing: Optional[Dict[str, Any]] = None
+    existing_file_mtime: float = 0.0
     if os.path.exists(PANTRY_LIVE_STATE_PATH):
         try:
+            existing_file_mtime = os.path.getmtime(PANTRY_LIVE_STATE_PATH)
             with open(PANTRY_LIVE_STATE_PATH, "r", encoding="utf-8") as f:
                 existing = json.load(f)
         except Exception:
             existing = None
 
-    extracted = extract_latest_chrome_nutriketo_state()
+    watermark_ts = 0.0
+    if existing is not None and not force:
+        watermark_ts = max(existing_file_mtime, float(existing.get("api_saved_epoch", 0.0) or 0.0))
+        has_newer_leveldb_file = False
+        for ldb_dir in CHROME_LEVELDB_DIRS:
+            if not os.path.isdir(ldb_dir):
+                continue
+            try:
+                for fn in os.listdir(ldb_dir):
+                    if fn.endswith(".ldb") or fn.endswith(".log"):
+                        if os.path.getmtime(os.path.join(ldb_dir, fn)) > watermark_ts + 0.5:
+                            has_newer_leveldb_file = True
+                            break
+            except Exception:
+                continue
+            if has_newer_leveldb_file:
+                break
+        if not has_newer_leveldb_file:
+            _LAST_CHROME_SYNC_MONO = now_mono
+            _LAST_CHROME_SYNC_RESULT = existing
+            return existing
+
+    extracted = extract_latest_chrome_nutriketo_state(min_mtime=watermark_ts if (existing is not None and not force) else None)
     if not extracted:
         return existing
 
@@ -1187,9 +1211,18 @@ def sync_pantry_ssot_from_chrome(force: bool = False) -> Optional[Dict[str, Any]
     chrome_is_v69 = bool((extracted.get("state") or {}).get("v69_ponche_navideno_double_tasting_sync"))
     existing_is_rev27 = bool((existing or {}).get("v69_egm_button_cert_rev27"))
     chrome_is_rev27 = bool((extracted.get("state") or {}).get("v69_egm_button_cert_rev27"))
+    existing_is_rev32 = bool((existing or {}).get("v70_live_ssot_shield_rev32"))
+    chrome_is_rev32 = bool((extracted.get("state") or {}).get("v70_live_ssot_shield_rev32"))
 
-    # No permitir que un estado de Chrome previo a V68/V69/rev27 sobrescriba la Fuente Única de Verdad vigente
-    if ((existing_is_v68 and not chrome_is_v68) or (existing_is_v69 and not chrome_is_v69) or (existing_is_rev27 and not chrome_is_rev27)) and not force:
+    # No permitir que un estado de Chrome previo a V68/V69/rev27/rev32 (ej. pestaña vieja de github.io) sobrescriba la Fuente Única de Verdad vigente
+    if ((existing_is_v68 and not chrome_is_v68) or (existing_is_v69 and not chrome_is_v69) or (existing_is_rev27 and not chrome_is_rev27) or (existing_is_rev32 and not chrome_is_rev32)) and not force:
+        _LAST_CHROME_SYNC_MONO = now_mono
+        _LAST_CHROME_SYNC_RESULT = existing
+        return existing
+
+    api_saved_epoch = float((existing or {}).get("api_saved_epoch", 0.0) or 0.0)
+    ext_mtime = float(extracted.get("file_mtime", 0.0) or 0.0)
+    if existing is not None and not force and api_saved_epoch > 0.0 and ext_mtime <= api_saved_epoch:
         _LAST_CHROME_SYNC_MONO = now_mono
         _LAST_CHROME_SYNC_RESULT = existing
         return existing

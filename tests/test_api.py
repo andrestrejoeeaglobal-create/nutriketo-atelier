@@ -2308,7 +2308,9 @@ def test_egm_pending_meals_chicken_breakdown_and_s48_rollover():
     # Verificar controles UI en atelier.html e index.html
     for html_name in ("atelier.html", "index.html"):
         html_text = (root / html_name).read_text(encoding="utf-8")
-        assert "nutriketo-v36-6-rev26-friday-double-punch-tasting" in html_text
+        assert "nutriketo_v69_friday_double_punch_rev26" in html_text
+        assert "navigator.serviceWorker.register('./sw.js')" in html_text
+        assert "./sw.js?v=" not in html_text
         assert "Cierre EGM: Solo Turnos Pendientes" in html_text
         assert "deductedMealIds" in html_text
         assert "checkedInMeals" in html_text
@@ -2819,3 +2821,104 @@ def test_s49_preserves_seq297010_and_eliminates_s47_clones():
 
 
 
+
+
+# ==============================================================================
+# CERTIFICACIÓN ESTÁNDAR EA_SERVER (BÓVEDA SQLITE WAL, LWW 409 Y AUTO-RESCATE)
+# ==============================================================================
+
+def test_ea_server_vault_wal_lww_409_and_phone_auto_rescue(tmp_path, monkeypatch):
+    """
+    Verifica extremo a extremo los 4 pilares de EA_SERVER:
+      1. Bóveda aislada (`ATELIER_VAULT_DIR`) en SQLite modo WAL + espejo atómico `pantry_live_state.json`.
+      2. Sincronización LWW en `/api/pantry/state` y Regla Anti-Bucle `HTTP 409 Conflict` ante cliente obsoleto.
+      3. Auto-Rescate transparente (`auto_rescue=True` o `seq` móvil superior al del servidor).
+      4. Cero literales `localhost` o `127.0.0.1` en el cliente compilado `atelier.html`.
+    """
+    import json
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    vault_dir = tmp_path / "TILO_Vault_Atelier"
+    monkeypatch.setenv("ATELIER_VAULT_DIR", str(vault_dir))
+    monkeypatch.setenv("DATABASE_PATH", str(vault_dir / "nutriketo.db"))
+    monkeypatch.setenv("CHROME_LOCAL_SYNC_ENABLED", "false")
+
+    with TestClient(app) as client:
+        # 1. Healthcheck y modo WAL en la bóveda
+        h_res = client.get("/api/health")
+        assert h_res.status_code == 200
+        h_json = h_res.json()
+        assert h_json["status"] == "ok"
+        assert h_json["journal_mode"] == "wal"
+        assert Path(h_json["pantry_ssot_path"]).exists()
+        initial_seq = int(h_json["seq"])
+        assert initial_seq >= 1
+
+        # 2. Lectura inicial desde /api/pantry/state
+        g_res = client.get("/api/pantry/state")
+        assert g_res.status_code == 200
+        srv_state = g_res.json()
+        assert int(srv_state["seq"]) == initial_seq
+
+        # 3. Mutación normal desde Teléfono de Cocina A (LWW avanza seq y persiste en SQLite WAL + JSON)
+        kitchen_payload = {
+            "base_seq": initial_seq,
+            "seq": initial_seq + 1,
+            "client_updated_at": "2026-12-04T18:30:00Z",
+            "device_id": "phone_cocina_a",
+            "v69_egm_button_cert_rev27": True,
+            "activeWeek": srv_state.get("activeWeek"),
+            "pantryStock": dict(srv_state.get("pantryStock") or {}, **{"Aguacate": 14, "Huevo": 192}),
+            "selectedHarvest": srv_state.get("selectedHarvest"),
+        }
+        p_res = client.post("/api/pantry/state", json=kitchen_payload)
+        assert p_res.status_code == 200
+        p_json = p_res.json()
+        assert p_json["status"] == "synced"
+        seq_after_a = int(p_json["seq"])
+        assert seq_after_a > initial_seq
+
+        mirror_doc = json.loads((vault_dir / "pantry_live_state.json").read_text(encoding="utf-8"))
+        assert mirror_doc["pantryStock"]["Aguacate"] == 14
+        assert mirror_doc["seq"] == seq_after_a
+
+        # 4. Paquete offline obsoleto desde Teléfono B (base_seq viejo + timestamp anterior -> HTTP 409 Conflict)
+        stale_payload = {
+            "base_seq": initial_seq,
+            "seq": initial_seq,
+            "client_updated_at": "2020-01-01T00:00:00Z",
+            "device_id": "phone_stale_b",
+            "v69_egm_button_cert_rev27": True,
+            "pantryStock": dict(srv_state.get("pantryStock") or {}, **{"Aguacate": 1}),
+        }
+        c_res = client.post("/api/pantry/state", json=stale_payload)
+        assert c_res.status_code == 409
+        c_json = c_res.json()
+        assert c_json["status"] == "conflict_server_newer"
+        assert c_json["state"]["pantryStock"]["Aguacate"] == 14
+
+        # 5. Auto-Rescate transparente de teléfono con inventario previo superior (seq mayor / auto_rescue=True)
+        rescue_payload = {
+            "seq": seq_after_a + 50,
+            "auto_rescue": True,
+            "client_updated_at": "2026-12-04T18:35:00Z",
+            "device_id": "phone_titular_rescue",
+            "v69_egm_button_cert_rev27": True,
+            "pantryStock": dict(mirror_doc["pantryStock"], **{"Lomo de salmón": 2200, "Aguacate": 18}),
+            "selectedHarvest": mirror_doc.get("selectedHarvest"),
+        }
+        r_res = client.post("/api/pantry/state", json=rescue_payload)
+        assert r_res.status_code == 200
+        r_json = r_res.json()
+        assert r_json["status"] == "auto_rescued"
+        assert int(r_json["seq"]) == seq_after_a + 51
+        assert r_json["state"]["pantryStock"]["Lomo de salmón"] == 2200
+        assert r_json["state"]["pantryStock"]["Aguacate"] == 18
+
+    # 6. Escaneo estático: cero referencias a localhost o 127.0.0.1 en atelier.html
+    repo_root = Path(__file__).resolve().parent.parent
+    atelier_html = (repo_root / "atelier.html").read_text(encoding="utf-8")
+    assert "localhost" not in atelier_html.lower(), "Prohibido hardcodear localhost en atelier.html"
+    assert "127.0.0.1" not in atelier_html, "Prohibido hardcodear 127.0.0.1 en atelier.html"

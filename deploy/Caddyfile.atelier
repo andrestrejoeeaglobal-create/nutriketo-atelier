@@ -1,0 +1,30 @@
+# ==============================================================================
+# Bloque Caddy Institucional para EA_SERVER — Atelier T.I.L.O. (:8402 -> :8002)
+# Incluir en el Caddyfile maestro de EA_SERVER (puerto interno :8402 detrás de IIS
+# o directamente con TLS automático si Caddy gestiona el subdominio).
+# ==============================================================================
+
+:8402 {
+    encode zstd gzip
+
+    @api path /api/*
+    handle @api {
+        header Cache-Control "no-cache, no-store, must-revalidate"
+        reverse_proxy 127.0.0.1:8002 {
+            flush_interval -1
+            health_uri /api/health
+            health_interval 30s
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    handle {
+        header X-Content-Type-Options "nosniff"
+        header Referrer-Policy "strict-origin-when-cross-origin"
+        reverse_proxy 127.0.0.1:8002 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+}

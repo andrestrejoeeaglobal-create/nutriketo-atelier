@@ -4,8 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Arquitectura Herami — Atelier T.I.L.O.®</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 58,19 58,45 32,60 6,45 6,19' fill='%233AAA35'/%3E%3Ctext x='32' y='41' font-family='Arial,sans-serif' font-size='26' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E" />
 
   <!-- Tailwind CSS CDN -->
+  <script>
+  (function() {
+    const _origWarn = console.warn;
+    console.warn = function(...args) {
+      if (args.length > 0 && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com should not be used in production')) {
+        return;
+      }
+      return _origWarn.apply(console, args);
+    };
+  })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
 

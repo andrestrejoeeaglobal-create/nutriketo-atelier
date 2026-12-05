@@ -1,0 +1,30 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Entornos virtuales y secretos locales
+.venv/
+venv/
+ENV/
+.env
+.env.local
+
+# Logs, respaldos temporales, bases SQLite locales y archivos WAL/SHM en caliente
+logs/
+*.log
+*.tmp
+*.db
+*.db-shm
+*.db-wal
+live_inventory_state.json
+
+# Archivos de trabajo / scratch de desarrollo
+scratch/
+scratch_*
+!scratch_s38_canonical.json
+temp_main.js
+expediente_nutriketo - copia.html
+find_string.py
+check_index_files.py
